@@ -1,7 +1,4 @@
 <x-layouts.auth title="Connexion">
-  <h1 class="h4 mb-1 text-center">Connexion</h1>
-  <p class="text-secondary mb-4 text-center">Connectez-vous à l'espace de gestion.</p>
-
   @if ($errors->any())
     <div class="alert alert-danger py-2 small">{{ $errors->first() }}</div>
   @endif

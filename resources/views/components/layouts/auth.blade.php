@@ -13,7 +13,7 @@
       <div class="card border-0 shadow-sm">
         <div class="card-body p-4 p-sm-5">
           <div class="text-center mb-4">
-            <img src="{{ asset('assets/images/berex-logo.png') }}" alt="{{ config('berex.company.name') }}" style="height: 48px;">
+            <img src="{{ asset('assets/images/berex-logo.png') }}" alt="{{ config('berex.company.name') }}" class="img-fluid" style="height: 100px; object-fit: contain;">
           </div>
           {{ $slot }}
         </div>
