@@ -1,7 +1,18 @@
 /* Berex: small additions on top of the theme (main.css) */
 
+.sidebar-brand { height: auto; min-height: var(--header-height); padding-block: 0.75rem; justify-content: center; }
+.sidebar-brand-logo { height: 100px; max-width: 100%; object-fit: contain; }
+/* White logo on dark / primary sidebars, coloured logo on the light sidebar */
+.sidebar-brand-logo--color { display: none; }
+[data-sidebar="light"] .sidebar-brand-logo--white { display: none; }
+[data-sidebar="light"] .sidebar-brand-logo--color { display: inline-block; }
+
 .order-lines .line-total { min-width: 120px; }
-.order-lines td { vertical-align: middle; }
+.order-lines td { vertical-align: top; }
+.order-lines td[data-line-price],
+.order-lines td[data-line-total] { line-height: calc(1.5em + .75rem + 2px); }
+.order-lines td:last-child { padding-top: calc(var(--table-cell-y) - 1px); }
+.order-lines [data-stock-hint]:not(:empty) { margin-top: .25rem; }
 .order-summary { position: sticky; top: calc(var(--header-height, 64px) + 1rem); }
 .order-summary .grand { font-size: 1.25rem; font-weight: 700; }
 

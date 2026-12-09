@@ -22,6 +22,4 @@
     </div>
     <button type="submit" class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-right me-1"></i>Se connecter</button>
   </form>
-
-  <p class="text-center text-secondary small mt-4 mb-0"><i class="bi bi-lock me-1"></i>Accès réservé au personnel. Un compte est créé par l'administrateur.</p>
 </x-layouts.auth>

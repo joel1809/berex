@@ -14,8 +14,8 @@
 
   <aside class="sidebar" id="sidebar" aria-label="Navigation principale">
     <a href="{{ route('home') }}" class="sidebar-brand">
-      <span class="sidebar-brand-icon"><i class="bi bi-capsule-pill"></i></span>
-      <span class="sidebar-brand-text">Berex</span>
+      <img src="{{ asset('assets/images/berex-logo-white.png') }}" alt="{{ config('berex.company.name') }}" class="sidebar-brand-logo sidebar-brand-logo--white">
+      <img src="{{ asset('assets/images/berex-logo.png') }}" alt="{{ config('berex.company.name') }}" class="sidebar-brand-logo sidebar-brand-logo--color">
     </a>
 
     <nav class="sidebar-nav" aria-label="Menu">
