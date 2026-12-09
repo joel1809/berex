@@ -1,0 +1,216 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\CashEntryCategory;
+use App\Enums\TreasuryAccount;
+use App\Models\Arrival;
+use App\Models\ArrivalExpense;
+use App\Models\CashEntry;
+use App\Models\CashTransfer;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\StockBatch;
+use App\Models\Supplier;
+use App\Models\SupplierPayment;
+use App\Models\User;
+use App\Services\IncomeStatementService;
+use App\Services\OrderService;
+use App\Services\StockService;
+use App\Services\SupplierAccountService;
+use App\Services\TreasuryService;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AccountingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_only_administrators_access_the_accounting(): void
+    {
+        $manager = User::factory()->manager()->create();
+
+        $this->actingAs($manager)->get(route('admin.accounting.treasury'))->assertForbidden();
+        $this->actingAs($manager)->post(route('admin.accounting.entries.store'), [])->assertForbidden();
+        $this->actingAs($manager)->post(route('admin.accounting.supplier-payments.store'), [])->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.accounting.treasury'))->assertOk();
+    }
+
+    public function test_balances_gather_every_money_movement_of_each_account(): void
+    {
+        $this->travelTo('2027-05-20');
+        $admin = User::factory()->admin()->create();
+        $order = $this->billedOrder($admin, total: 10000);
+        $orderService = app(OrderService::class);
+        $orderService->recordPayment($order, ['amount' => 6000, 'method' => 'especes', 'paid_at' => '2027-05-02'], $admin);
+        $orderService->recordPayment($order, ['amount' => 4000, 'method' => 'virement', 'paid_at' => '2027-05-03'], $admin);
+        CashEntry::factory()->income(CashEntryCategory::OpeningBalance)->create(['account' => TreasuryAccount::Bank, 'amount' => 100000, 'entry_date' => '2027-04-01']);
+        CashEntry::factory()->create(['category' => CashEntryCategory::Rent, 'account' => TreasuryAccount::Bank, 'amount' => 30000, 'entry_date' => '2027-05-05']);
+        CashTransfer::factory()->create(['from_account' => TreasuryAccount::Cash, 'to_account' => TreasuryAccount::Bank, 'amount' => 5000, 'transferred_at' => '2027-05-06']);
+        SupplierPayment::factory()->create(['account' => TreasuryAccount::Bank, 'amount' => 20000, 'paid_at' => '2027-05-07']);
+        ArrivalExpense::factory()->create(['account' => TreasuryAccount::MobileMoney, 'amount' => 2500, 'spent_at' => '2027-05-08']);
+        CashEntry::factory()->create(['account' => TreasuryAccount::Cash, 'amount' => 999, 'entry_date' => '2027-06-01']);
+
+        $treasury = app(TreasuryService::class);
+
+        $this->assertSame(['caisse' => 1000.0, 'banque' => 59000.0, 'mobile_money' => -2500.0], $treasury->balances());
+
+        $journal = $treasury->journal(CarbonImmutable::parse('2027-05-01'), CarbonImmutable::parse('2027-05-31'), TreasuryAccount::Bank);
+        $this->assertSame(100000.0, $journal['opening']);
+        $this->assertSame(9000.0, $journal['inflow']);
+        $this->assertSame(50000.0, $journal['outflow']);
+        $this->assertSame(59000.0, $journal['closing']);
+        $this->assertCount(4, $journal['lines']);
+        $this->assertSame(104000.0, $journal['lines']->first()['balance']);
+
+        $this->actingAs($admin)->get(route('admin.accounting.treasury', ['du' => '2027-05-01', 'au' => '2027-05-31']))
+            ->assertOk()
+            ->assertSee('Encaissement '.$order->reference)
+            ->assertSee('Virement Caisse → Banque');
+    }
+
+    public function test_the_income_statement_deducts_costs_and_leaves_out_owner_movements(): void
+    {
+        $this->travelTo('2027-05-20');
+        $admin = User::factory()->admin()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        StockBatch::factory()->for($product)->create(['quantity' => 10, 'quantity_received' => 10, 'unit_cost' => 600, 'expires_at' => today()->addYear()]);
+        $damaged = StockBatch::factory()->for($product)->create(['quantity' => 2, 'quantity_received' => 2, 'unit_cost' => 500, 'expires_at' => today()->addYears(3)]);
+        $this->billedOrder($admin, product: $product, quantity: 10);
+        app(StockService::class)->writeOff($damaged, 'Cartons abîmés', $admin);
+        ArrivalExpense::factory()->create(['amount' => 300, 'spent_at' => '2027-05-04']);
+        CashEntry::factory()->create(['category' => CashEntryCategory::Salaries, 'amount' => 1500, 'entry_date' => '2027-05-10']);
+        CashEntry::factory()->create(['category' => CashEntryCategory::Rent, 'amount' => 500, 'entry_date' => '2027-05-01']);
+        CashEntry::factory()->income()->create(['amount' => 200, 'entry_date' => '2027-05-12']);
+        CashEntry::factory()->create(['category' => CashEntryCategory::OwnerWithdrawal, 'amount' => 50000, 'entry_date' => '2027-05-12']);
+        CashEntry::factory()->income(CashEntryCategory::OwnerContribution)->create(['amount' => 80000, 'entry_date' => '2027-05-12']);
+        CashEntry::factory()->create(['category' => CashEntryCategory::Rent, 'amount' => 500, 'entry_date' => '2027-04-01']);
+
+        $statement = app(IncomeStatementService::class)->forPeriod(CarbonImmutable::parse('2027-05-01'), CarbonImmutable::parse('2027-05-31'));
+
+        $this->assertSame(10000.0, $statement['revenue']);
+        $this->assertSame(6000.0, $statement['costOfGoodsSold']);
+        $this->assertSame(4000.0, $statement['grossMargin']);
+        $this->assertSame(1000.0, $statement['stockLosses']);
+        $this->assertSame(300.0, $statement['arrivalExpenses']);
+        $this->assertSame(2000.0, $statement['totalOperatingExpenses']);
+        $this->assertSame(CashEntryCategory::Salaries, $statement['operatingExpenses']->first()['category']);
+        $this->assertSame(200.0, $statement['otherIncome']);
+        $this->assertSame(900.0, $statement['netResult']);
+
+        $this->actingAs($admin)->get(route('admin.accounting.income-statement', ['du' => '2027-05-01', 'au' => '2027-05-31']))
+            ->assertOk()
+            ->assertSee('Salaires')
+            ->assertDontSee('Retrait de l');
+    }
+
+    public function test_supplier_debts_follow_purchases_received_and_payments_made(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $supplier = Supplier::factory()->create();
+        $arrival = Arrival::factory()->create(['supplier_id' => $supplier->id]);
+        StockBatch::factory()->create(['arrival_id' => $arrival->id, 'supplier_id' => $supplier->id, 'quantity_received' => 100, 'quantity' => 100, 'unit_cost' => 500]);
+
+        $this->actingAs($admin)->post(route('admin.accounting.supplier-payments.store'), [
+            'arrival_id' => $arrival->id, 'account' => 'banque', 'amount' => 30000, 'paid_at' => today()->toDateString(), 'reference' => 'VIR-1',
+        ])->assertSessionHas('success');
+
+        $payment = SupplierPayment::query()->sole();
+        $this->assertTrue($payment->supplier->is($supplier));
+        $this->assertSame($admin->id, $payment->recorded_by);
+
+        $balance = app(SupplierAccountService::class)->balances()->sole();
+        $this->assertSame(50000.0, $balance['purchases']);
+        $this->assertSame(30000.0, $balance['paid']);
+        $this->assertSame(20000.0, $balance['due']);
+
+        $this->actingAs($admin)->get(route('admin.arrivals.show', $arrival))->assertOk()->assertSee('Règlement fournisseur');
+        $this->actingAs($admin)->get(route('admin.accounting.suppliers'))->assertOk()->assertSee($supplier->name);
+    }
+
+    public function test_a_payment_cannot_settle_an_arrival_of_another_supplier(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $arrival = Arrival::factory()->create(['supplier_id' => Supplier::factory()->create()->id]);
+        $orphanArrival = Arrival::factory()->create();
+
+        $this->actingAs($admin)->post(route('admin.accounting.supplier-payments.store'), [
+            'supplier_id' => Supplier::factory()->create()->id, 'arrival_id' => $arrival->id, 'account' => 'banque', 'amount' => 1000, 'paid_at' => today()->toDateString(),
+        ])->assertSessionHas('error');
+
+        $this->actingAs($admin)->post(route('admin.accounting.supplier-payments.store'), [
+            'arrival_id' => $orphanArrival->id, 'account' => 'banque', 'amount' => 1000, 'paid_at' => today()->toDateString(),
+        ])->assertSessionHas('error');
+
+        $this->assertDatabaseCount('supplier_payments', 0);
+    }
+
+    public function test_a_supplier_who_was_paid_cannot_be_deleted(): void
+    {
+        $payment = SupplierPayment::factory()->create();
+
+        $this->actingAs(User::factory()->admin()->create())->delete(route('admin.suppliers.destroy', $payment->supplier))->assertSessionHas('error');
+
+        $this->assertModelExists($payment->supplier);
+    }
+
+    public function test_administrators_record_edit_and_delete_expenses(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('admin.accounting.entries.store'), ['category' => 'inconnue', 'account' => 'caisse', 'label' => '', 'amount' => 0, 'entry_date' => today()->addDay()->toDateString()])
+            ->assertSessionHasErrors(['category', 'label', 'amount', 'entry_date']);
+
+        $this->actingAs($admin)->post(route('admin.accounting.entries.store'), [
+            'category' => 'loyer', 'account' => 'banque', 'label' => 'Loyer de mai', 'amount' => 150000, 'entry_date' => today()->toDateString(),
+        ])->assertRedirect(route('admin.accounting.entries.index'));
+
+        $entry = CashEntry::query()->sole();
+        $this->assertSame(CashEntryCategory::Rent, $entry->category);
+        $this->assertSame($admin->id, $entry->recorded_by);
+
+        $this->actingAs($admin)->get(route('admin.accounting.entries.index'))->assertOk()->assertSee('Loyer de mai');
+        $this->actingAs($admin)->get(route('admin.accounting.entries.edit', $entry))->assertOk();
+        $this->actingAs($admin)->put(route('admin.accounting.entries.update', $entry), [
+            'category' => 'loyer', 'account' => 'caisse', 'label' => 'Loyer de mai', 'amount' => 160000, 'entry_date' => today()->toDateString(),
+        ])->assertSessionHas('success');
+        $this->assertSame('160000.00', $entry->refresh()->amount);
+
+        $this->actingAs($admin)->delete(route('admin.accounting.entries.destroy', $entry))->assertSessionHas('success');
+        $this->assertModelMissing($entry);
+    }
+
+    public function test_a_transfer_must_go_to_another_account(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('admin.accounting.transfers.store'), ['from_account' => 'caisse', 'to_account' => 'caisse', 'amount' => 1000, 'transferred_at' => today()->toDateString()])
+            ->assertSessionHasErrors('to_account');
+
+        $this->actingAs($admin)->post(route('admin.accounting.transfers.store'), ['from_account' => 'caisse', 'to_account' => 'banque', 'amount' => 1000, 'transferred_at' => today()->toDateString()])
+            ->assertSessionHas('success');
+
+        $transfer = CashTransfer::query()->sole();
+        $this->actingAs($admin)->delete(route('admin.accounting.transfers.destroy', $transfer))->assertSessionHas('success');
+        $this->assertModelMissing($transfer);
+    }
+
+    /**
+     * A validated sale of the given quantity, dated 2 May 2027.
+     */
+    private function billedOrder(User $user, ?Product $product = null, int $quantity = 10, int $total = 10000): Order
+    {
+        if ($product === null) {
+            $product = Product::factory()->create(['unit_price' => $total / $quantity]);
+            StockBatch::factory()->for($product)->create(['quantity' => $quantity, 'quantity_received' => $quantity]);
+        }
+
+        $orderService = app(OrderService::class);
+        $order = $orderService->create(Customer::factory()->create(), null, $user, [['product_id' => $product->id, 'quantity' => $quantity]], ['ordered_at' => '2027-05-02']);
+        $orderService->validate($order, $user);
+
+        return $order->refresh();
+    }
+}

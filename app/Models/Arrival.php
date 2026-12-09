@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\ArrivalFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A supplier order received in stock, numbered per year ("Commande 1 – 2027").
+ * It is archived automatically once all of its lots are empty.
+ */
+#[Fillable(['year', 'number', 'supplier_id', 'ordered_at', 'received_at', 'notes', 'created_by', 'closed_at'])]
+class Arrival extends Model
+{
+    /** @use HasFactory<ArrivalFactory> */
+    use HasFactory;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'year' => 'integer',
+            'number' => 'integer',
+            'ordered_at' => 'date',
+            'received_at' => 'date',
+            'closed_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Supplier, $this>
+     */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return HasMany<StockBatch, $this>
+     */
+    public function batches(): HasMany
+    {
+        return $this->hasMany(StockBatch::class);
+    }
+
+    /**
+     * @return HasMany<ArrivalExpense, $this>
+     */
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(ArrivalExpense::class);
+    }
+
+    /**
+     * @return HasMany<SupplierPayment, $this>
+     */
+    public function supplierPayments(): HasMany
+    {
+        return $this->hasMany(SupplierPayment::class);
+    }
+
+    /**
+     * @return Attribute<string, never>
+     */
+    protected function label(): Attribute
+    {
+        return Attribute::get(fn (): string => "Commande {$this->number} – {$this->year}");
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->closed_at !== null;
+    }
+
+    /**
+     * Archive the arrival once every lot it brought in is empty, and reopen it if stock comes back
+     * (cancelled sale, inventory correction).
+     */
+    public function syncArchiveState(): void
+    {
+        $hasBatches = $this->batches()->exists();
+        $isSoldOut = $hasBatches && (int) $this->batches()->sum('quantity') === 0;
+
+        if ($isSoldOut && $this->closed_at === null) {
+            $this->update(['closed_at' => now()]);
+        } elseif (! $isSoldOut && $this->closed_at !== null) {
+            $this->update(['closed_at' => null]);
+        }
+    }
+
+    /**
+     * @param  Builder<Arrival>  $query
+     */
+    public function scopeOpen(Builder $query): void
+    {
+        $query->whereNull('closed_at');
+    }
+
+    /**
+     * @param  Builder<Arrival>  $query
+     */
+    public function scopeArchived(Builder $query): void
+    {
+        $query->whereNotNull('closed_at');
+    }
+}

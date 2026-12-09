@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found | EstatePro</title>
+
+
+  <!-- Google Fonts: every font the font switcher can choose from -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Nunito+Sans:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+
+
+  <!-- Bootstrap 5 CSS: grid, utilities and base components (local copy) -->
+  <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
+
+  <!-- Bootstrap Icons: icon font used across the whole dashboard (font files sit in assets/vendor/css/fonts) -->
+  <link rel="stylesheet" href="../../assets/css/bootstrap-icons.min.css">
+
+
+  <!-- main.css: all project styles in one file (design tokens and dark mode, layout, components, page styles) -->
+  <link rel="stylesheet" href="../../assets/css/main.css">
+
+
+  <!-- main.js: all project scripts in one file. It sits in the head on purpose, so the saved theme is applied before the page paints -->
+  <script src="../../assets/js/main.js"></script>
+</head>
+
+
+<body>
+
+
+
+  <main class="err-wrap">
+    <div class="err-card">
+      <div class="err-code mb-2">404</div>
+      <h1 class="h3 mb-2">Page not found</h1>
+      <p class="text-secondary mb-4">The page you are looking for does not exist, or it was moved. Check the address or search for what you need.</p>
+      <form class="mb-4" data-toast="Search is a demo on this page." onsubmit="return false;"><div class="position-relative"><i class="bi bi-search search-icon"></i><input type="search" class="form-control ps-5" placeholder="Search properties, tenants, leases..." aria-label="Search"></div></form>
+      <div class="d-flex flex-wrap justify-content-center gap-2"><a href="../../index.html" class="btn btn-primary"><i class="bi bi-house me-1"></i>Go to dashboard</a><a href="javascript:history.back()" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Go back</a></div>
+    </div>
+  </main>
+
+
+
+  <!-- Toast area: messages from showToast() appear here -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastBox"></div>
+
+
+
+  <!-- Bootstrap bundle: dropdowns, modals, toasts (includes Popper) -->
+  <script src="../../assets/js/bootstrap.bundle.min.js"></script>
+
+</body>
+</html>

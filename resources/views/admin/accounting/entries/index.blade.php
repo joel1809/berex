@@ -1,0 +1,46 @@
+<x-layouts.app title="Dépenses & recettes">
+  <x-page-head title="Dépenses & recettes" subtitle="Loyer, salaires, taxes, apports... tout ce qui n'est ni une vente ni un achat fournisseur." :breadcrumbs="['Comptabilité', 'Dépenses & recettes']">
+    <a href="{{ route('admin.accounting.entries.create', ['type' => 'recette']) }}" class="btn btn-outline-success btn-sm"><i class="bi bi-plus-circle me-1"></i>Nouvelle recette</a>
+    <a href="{{ route('admin.accounting.entries.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-dash-circle me-1"></i>Nouvelle dépense</a>
+  </x-page-head>
+
+  <section class="row g-3 mb-4">
+    <x-kpi icon="bi-arrow-up-right" label="Dépenses de la période" :value="\App\Support\Money::format($expenseTotal)" tone="danger" />
+    <x-kpi icon="bi-arrow-down-left" label="Recettes de la période" :value="\App\Support\Money::format($incomeTotal)" tone="success" />
+  </section>
+
+  <div class="card">
+    <x-period-filter :action="route('admin.accounting.entries.index')" :from="$from" :to="$to">
+      <select name="category" class="form-select form-select-sm w-auto" aria-label="Catégorie">
+        <option value="">Toutes les catégories</option>
+        @foreach ($categories as $category)
+          <option value="{{ $category->value }}" @selected(request('category') === $category->value)>{{ $category->label() }}</option>
+        @endforeach
+      </select>
+      <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm w-auto" placeholder="Libellé ou référence..." aria-label="Rechercher">
+    </x-period-filter>
+    @if ($entries->isEmpty())
+      <x-empty icon="bi-receipt" title="Aucune opération sur cette période" />
+    @else
+      <div class="table-responsive">
+        <table class="table data-table mb-0">
+          <thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Compte</th><th>Saisi par</th><th class="text-end">Montant</th><th></th></tr></thead>
+          <tbody>
+            @foreach ($entries as $entry)
+              <tr>
+                <td>{{ $entry->entry_date->format('d/m/Y') }}</td>
+                <td><span class="cell-main d-block">{{ $entry->label }}</span>@if ($entry->reference)<div class="cell-sub">Réf. {{ $entry->reference }}</div>@endif</td>
+                <td>{{ $entry->category->label() }}</td>
+                <td>{{ $entry->account->label() }}</td>
+                <td>{{ $entry->recordedBy?->name ?? '—' }}</td>
+                <td @class(['text-end fw-semibold', 'text-success' => $entry->isIncome(), 'text-danger' => ! $entry->isIncome()])>{{ $entry->isIncome() ? '+' : '−' }} @money($entry->amount)</td>
+                <td class="text-end"><a href="{{ route('admin.accounting.entries.edit', $entry) }}" class="icon-btn" aria-label="Modifier" title="Modifier"><i class="bi bi-pencil-square"></i></a></td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+      <x-table-footer :paginator="$entries" />
+    @endif
+  </div>
+</x-layouts.app>

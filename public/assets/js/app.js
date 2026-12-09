@@ -1,0 +1,155 @@
+/* ==========================================================================
+   Berex: application scripts (loaded after Bootstrap on every page)
+   1. Confirmation modal for sensitive actions   <form data-confirm="...">
+   2. Order builder: product lines and live totals
+   3. Order form: requesters (contacts) of the selected customer
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  function formatMoney(amount, currency, decimals) {
+    var value = Number(amount || 0).toLocaleString("fr-FR", {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    });
+    return value.replace(/ | /g, " ") + " " + currency;
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+
+    /* 1. Confirmation modal ------------------------------------------------ */
+    var modalEl = document.getElementById("confirmModal");
+    var pendingForm = null;
+
+    if (modalEl && window.bootstrap) {
+      var modal = new bootstrap.Modal(modalEl);
+
+      document.addEventListener("submit", function (e) {
+        var form = e.target.closest("form[data-confirm]");
+        if (!form || form.dataset.confirmed === "1") return;
+
+        e.preventDefault();
+        pendingForm = form;
+        document.getElementById("confirmMessage").textContent = form.dataset.confirm;
+        var accept = document.getElementById("confirmAccept");
+        accept.className = "btn " + (form.dataset.confirmClass || "btn-primary");
+        accept.textContent = form.dataset.confirmLabel || "Confirmer";
+        modal.show();
+      }, true);
+
+      document.getElementById("confirmAccept").addEventListener("click", function () {
+        if (!pendingForm) return;
+        pendingForm.dataset.confirmed = "1";
+        modal.hide();
+        pendingForm.submit();
+      });
+    }
+
+    /* 2. Order builder ------------------------------------------------------ */
+    document.querySelectorAll("[data-order-builder]").forEach(function (builder) {
+      var body = builder.querySelector("[data-lines]");
+      var template = builder.querySelector("template[data-line-template]");
+      var currency = builder.dataset.currency || "";
+      var decimals = Number(builder.dataset.decimals || 0);
+      var nextIndex = body.querySelectorAll("tr").length;
+
+      function refreshLine(row) {
+        var select = row.querySelector("[data-product]");
+        var qtyInput = row.querySelector("[data-qty]");
+        var option = select.options[select.selectedIndex];
+        var price = option && option.dataset.price ? Number(option.dataset.price) : 0;
+        var stock = option && option.dataset.stock !== undefined ? Number(option.dataset.stock) : null;
+        var qty = Number(qtyInput.value || 0);
+        var hint = row.querySelector("[data-stock-hint]");
+
+        row.querySelector("[data-line-price]").textContent = option && option.value ? formatMoney(price, currency, decimals) : "—";
+        row.querySelector("[data-line-total]").textContent = formatMoney(price * qty, currency, decimals);
+        row.dataset.total = String(price * qty);
+
+        if (hint) {
+          if (!option || !option.value) {
+            hint.textContent = "";
+          } else if (stock !== null && qty > stock) {
+            hint.className = "small text-warning";
+            hint.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>Disponible : ' + stock + " " + (option.dataset.unit || "") + " (délai possible)";
+          } else {
+            hint.className = "small text-secondary";
+            hint.textContent = (option.dataset.unit ? "Unité : " + option.dataset.unit : "");
+          }
+        }
+      }
+
+      function refreshTotals() {
+        var total = 0;
+        var count = 0;
+        body.querySelectorAll("tr").forEach(function (row) {
+          total += Number(row.dataset.total || 0);
+          if (row.querySelector("[data-product]").value) count++;
+        });
+        builder.querySelectorAll("[data-order-total]").forEach(function (el) { el.textContent = formatMoney(total, currency, decimals); });
+        builder.querySelectorAll("[data-order-count]").forEach(function (el) { el.textContent = count; });
+        var empty = builder.querySelector("[data-lines-empty]");
+        if (empty) empty.classList.toggle("d-none", body.querySelectorAll("tr").length > 0);
+      }
+
+      function addLine(productId) {
+        var html = template.innerHTML.replace(/__INDEX__/g, String(nextIndex++));
+        body.insertAdjacentHTML("beforeend", html);
+        var row = body.lastElementChild;
+        if (productId) row.querySelector("[data-product]").value = productId;
+        refreshLine(row);
+        refreshTotals();
+        return row;
+      }
+
+      body.addEventListener("change", function (e) {
+        var row = e.target.closest("tr");
+        if (row) { refreshLine(row); refreshTotals(); }
+      });
+      body.addEventListener("input", function (e) {
+        var row = e.target.closest("tr");
+        if (row && e.target.matches("[data-qty]")) { refreshLine(row); refreshTotals(); }
+      });
+      body.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-remove-line]");
+        if (!btn) return;
+        btn.closest("tr").remove();
+        refreshTotals();
+      });
+
+      builder.querySelectorAll("[data-add-line]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          addLine().querySelector("[data-product]").focus();
+        });
+      });
+
+      body.querySelectorAll("tr").forEach(refreshLine);
+      if (!body.querySelectorAll("tr").length) addLine(builder.dataset.preselect || null);
+      refreshTotals();
+    });
+
+    /* 3. Requesters of the chosen customer ------------------------- */
+    var customerSelect = document.querySelector("[data-customer-select]");
+    var buyerSelect = document.querySelector("[data-buyer-select]");
+    var addressInput = document.querySelector("[data-delivery-address]");
+
+    if (customerSelect && buyerSelect) {
+      var syncBuyers = function (keepValue) {
+        var customerId = customerSelect.value;
+        Array.from(buyerSelect.options).forEach(function (option) {
+          if (!option.value) return;
+          var visible = option.dataset.customer === customerId;
+          option.hidden = !visible;
+          option.disabled = !visible;
+        });
+        var current = buyerSelect.options[buyerSelect.selectedIndex];
+        if (!keepValue || (current && current.disabled)) buyerSelect.value = "";
+
+        var chosen = customerSelect.options[customerSelect.selectedIndex];
+        if (addressInput && !keepValue && chosen) addressInput.value = chosen.dataset.address || "";
+      };
+      customerSelect.addEventListener("change", function () { syncBuyers(false); });
+      syncBuyers(true);
+    }
+  });
+})();

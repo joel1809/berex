@@ -1,0 +1,33 @@
+/* Berex: small additions on top of the theme (main.css) */
+
+.order-lines .line-total { min-width: 120px; }
+.order-lines td { vertical-align: middle; }
+.order-summary { position: sticky; top: calc(var(--header-height, 64px) + 1rem); }
+.order-summary .grand { font-size: 1.25rem; font-weight: 700; }
+
+.product-tile { height: 100%; display: flex; flex-direction: column; }
+.product-tile .product-icon {
+  width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center;
+  background: rgba(var(--primary-rgb), .12); color: var(--primary-color); font-size: 1.35rem;
+}
+.product-tile .price { font-size: 1.1rem; font-weight: 700; }
+
+.workflow { display: flex; gap: .5rem; flex-wrap: wrap; }
+.workflow-step {
+  flex: 1 1 140px; display: flex; align-items: center; gap: .6rem; padding: .7rem .9rem;
+  border: 1px solid var(--border-color); border-radius: 10px; color: var(--muted-text);
+}
+.workflow-step .bi { font-size: 1.15rem; }
+.workflow-step.done { border-color: rgba(var(--primary-rgb), .35); background: rgba(var(--primary-rgb), .06); color: var(--text-color); }
+.workflow-step.done .bi { color: var(--primary-color); }
+.workflow-step.cancelled { border-color: var(--danger-color); color: var(--danger-color); }
+
+.qty-positive { color: var(--success-color); font-weight: 600; }
+.qty-negative { color: var(--danger-color); font-weight: 600; }
+
+.pagination { margin-bottom: 0; }
+
+@media print {
+  .sidebar, .app-header, .app-footer, .no-print, .toast-container { display: none !important; }
+  .app-main { margin: 0 !important; padding: 0 !important; }
+}

@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\CashEntryCategory;
+use App\Enums\TreasuryAccount;
+use Database\Factories\CashEntryFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * A manual treasury operation (expense or receipt) that is neither a sale nor a supplier purchase.
+ */
+#[Fillable(['category', 'account', 'label', 'amount', 'entry_date', 'reference', 'recorded_by'])]
+class CashEntry extends Model
+{
+    /** @use HasFactory<CashEntryFactory> */
+    use HasFactory;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'category' => CashEntryCategory::class,
+            'account' => TreasuryAccount::class,
+            'amount' => 'decimal:2',
+            'entry_date' => 'date',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function recordedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    public function isIncome(): bool
+    {
+        return $this->category->isIncome();
+    }
+}

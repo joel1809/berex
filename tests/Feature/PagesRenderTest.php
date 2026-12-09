@@ -1,0 +1,68 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\OrderStatus;
+use App\Models\Arrival;
+use App\Models\CashEntry;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Supplier;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Every screen renders with the demo data set.
+ */
+class PagesRenderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(DatabaseSeeder::class);
+    }
+
+    public function test_back_office_pages_render(): void
+    {
+        $admin = User::where('email', 'admin@berex.test')->sole();
+        $product = Product::first();
+        $customer = Customer::where('name', 'Clinique Sainte-Marie')->sole();
+        $order = Order::first();
+
+        $urls = [
+            route('admin.dashboard'), route('admin.products.index'), route('admin.products.index', ['stock' => 'low']),
+            route('admin.products.create'), route('admin.products.show', $product), route('admin.products.edit', $product),
+            route('admin.categories.index'), route('admin.suppliers.index'), route('admin.suppliers.create'),
+            route('admin.suppliers.edit', Supplier::first()), route('admin.stock.batches'), route('admin.stock.batches', ['expiry' => 'soon']),
+            route('admin.stock.movements'), route('admin.stock.entries.create'), route('admin.customers.index'),
+            route('admin.customers.create'), route('admin.customers.show', $customer), route('admin.customers.edit', $customer),
+            route('admin.orders.index'), route('admin.orders.index', ['status' => 'en_attente']), route('admin.orders.create'),
+            route('admin.orders.show', $order), route('admin.orders.invoice', $order), route('admin.payments.index'),
+            route('admin.users.index'), route('admin.users.create'), route('admin.users.edit', $admin), route('profile.edit'),
+            route('admin.arrivals.index'), route('admin.arrivals.index', ['vue' => 'archives']), route('admin.arrivals.create'),
+            route('admin.arrivals.show', Arrival::first()), route('admin.arrivals.edit', Arrival::first()),
+            route('admin.stock.entries.create', ['arrival' => Arrival::first()->id]),
+            route('admin.orders.edit', Order::where('status', OrderStatus::Pending)->first()),
+            route('admin.orders.index', ['payment' => 'unpaid']), route('admin.products.index', ['type' => 'sony']),
+            route('admin.accounting.treasury'), route('admin.accounting.treasury', ['compte' => 'banque', 'du' => today()->subYear()->toDateString()]),
+            route('admin.accounting.entries.index'), route('admin.accounting.entries.create'), route('admin.accounting.entries.create', ['type' => 'recette']),
+            route('admin.accounting.entries.edit', CashEntry::first()), route('admin.accounting.suppliers'),
+            route('admin.accounting.income-statement'), route('admin.accounting.income-statement', ['du' => today()->startOfYear()->toDateString(), 'au' => today()->toDateString()]),
+        ];
+
+        foreach ($urls as $url) {
+            $this->actingAs($admin)->get($url)->assertOk();
+        }
+    }
+
+    public function test_guest_pages_render(): void
+    {
+        $this->get(route('login'))->assertOk();
+    }
+}

@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ArrivalExpenseRequest;
+use App\Http\Requests\ArrivalRequest;
+use App\Models\Arrival;
+use App\Models\ArrivalExpense;
+use App\Models\Supplier;
+use App\Services\ArrivalService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/**
+ * Supplier orders received in stock ("Commande 1 – 2027"), with their archive once sold out.
+ */
+class ArrivalController extends Controller
+{
+    public function __construct(private ArrivalService $arrivalService) {}
+
+    public function index(Request $request): View
+    {
+        $showArchive = $request->query('vue') === 'archives';
+
+        $arrivals = Arrival::query()
+            ->with('supplier')
+            ->withSum('batches', 'quantity_received')
+            ->withSum('batches', 'quantity')
+            ->withCount('batches')
+            ->when($showArchive, fn ($query) => $query->archived()->latest('closed_at'), fn ($query) => $query->open()->latest('received_at'))
+            ->when($request->query('annee'), fn ($query, $year) => $query->where('year', (int) $year))
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.arrivals.index', [
+            'arrivals' => $arrivals,
+            'showArchive' => $showArchive,
+            'years' => Arrival::query()->distinct()->orderByDesc('year')->pluck('year'),
+            'counts' => [
+                'open' => Arrival::query()->open()->count(),
+                'archived' => Arrival::query()->archived()->count(),
+            ],
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.arrivals.form', [
+            'arrival' => new Arrival(['received_at' => today()]),
+            'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    public function store(ArrivalRequest $request): RedirectResponse
+    {
+        $arrival = $this->arrivalService->create($request->validated(), $request->user());
+
+        return redirect()->route('admin.arrivals.show', $arrival)
+            ->with('success', "{$arrival->label} créée. Ajoutez maintenant les produits reçus.");
+    }
+
+    public function show(Arrival $arrival): View
+    {
+        $arrival->load(['supplier', 'createdBy', 'batches.product', 'expenses', 'supplierPayments.recordedBy']);
+
+        return view('admin.arrivals.show', [
+            'arrival' => $arrival,
+            'summary' => $this->arrivalService->summary($arrival),
+        ]);
+    }
+
+    public function edit(Arrival $arrival): View
+    {
+        return view('admin.arrivals.form', [
+            'arrival' => $arrival,
+            'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    public function update(ArrivalRequest $request, Arrival $arrival): RedirectResponse
+    {
+        $arrival->update($request->validated());
+
+        return redirect()->route('admin.arrivals.show', $arrival)->with('success', 'Arrivage mis à jour.');
+    }
+
+    public function destroy(Arrival $arrival): RedirectResponse
+    {
+        $this->arrivalService->delete($arrival);
+
+        return redirect()->route('admin.arrivals.index')->with('success', "{$arrival->label} supprimée.");
+    }
+
+    public function storeExpense(ArrivalExpenseRequest $request, Arrival $arrival): RedirectResponse
+    {
+        $arrival->expenses()->create($request->validated());
+
+        return back()->with('success', 'Dépense ajoutée.');
+    }
+
+    public function destroyExpense(Arrival $arrival, ArrivalExpense $expense): RedirectResponse
+    {
+        $expense->delete();
+
+        return back()->with('success', 'Dépense supprimée.');
+    }
+}

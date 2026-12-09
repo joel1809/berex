@@ -1,0 +1,173 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\TreasuryAccount;
+use App\Models\Arrival;
+use App\Models\ArrivalExpense;
+use App\Models\Customer;
+use App\Models\Product;
+use App\Models\StockBatch;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Services\ArrivalService;
+use App\Services\OrderService;
+use App\Services\StockService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ArrivalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_arrivals_are_numbered_from_one_each_year(): void
+    {
+        $this->travelTo('2027-03-10');
+        $manager = User::factory()->manager()->create();
+        Arrival::factory()->create(['year' => 2026, 'number' => 7]);
+        Arrival::factory()->create(['year' => 2027, 'number' => 1]);
+
+        $response = $this->actingAs($manager)->post(route('admin.arrivals.store'), [
+            'supplier_id' => Supplier::factory()->create()->id,
+            'ordered_at' => '2027-02-15',
+            'received_at' => '2027-03-01',
+        ]);
+
+        $arrival = Arrival::query()->latest('id')->first();
+        $response->assertRedirect(route('admin.arrivals.show', $arrival));
+        $this->assertSame(2027, $arrival->year);
+        $this->assertSame(2, $arrival->number);
+        $this->assertSame('Commande 2 – 2027', $arrival->label);
+        $this->assertSame($manager->id, $arrival->created_by);
+    }
+
+    public function test_an_arrival_cannot_arrive_in_the_future_nor_before_being_ordered(): void
+    {
+        $this->actingAs(User::factory()->create())->post(route('admin.arrivals.store'), [
+            'ordered_at' => today()->addDays(3)->toDateString(),
+            'received_at' => today()->addDay()->toDateString(),
+        ])->assertSessionHasErrors(['received_at', 'ordered_at']);
+
+        $this->assertDatabaseCount('arrivals', 0);
+    }
+
+    public function test_a_reception_added_to_an_arrival_inherits_its_supplier_and_returns_to_it(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $arrival = Arrival::factory()->create(['supplier_id' => Supplier::factory()->create()->id]);
+        $product = Product::factory()->create();
+
+        $this->actingAs($manager)->post(route('admin.stock.entries.store'), [
+            'arrival_id' => $arrival->id,
+            'product_id' => $product->id,
+            'lot_number' => 'LOT-ARR',
+            'quantity' => 30,
+            'received_at' => today()->toDateString(),
+        ])->assertRedirect(route('admin.arrivals.show', $arrival));
+
+        $batch = $product->batches()->sole();
+        $this->assertSame($arrival->id, $batch->arrival_id);
+        $this->assertSame($arrival->supplier_id, $batch->supplier_id);
+        $this->assertSame(30, $product->refresh()->stock_quantity);
+    }
+
+    public function test_an_arrival_is_archived_when_sold_out_and_reopened_when_the_sale_is_cancelled(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create();
+        $arrival = Arrival::factory()->create();
+        app(StockService::class)->receive($product, ['arrival_id' => $arrival->id, 'lot_number' => 'L1', 'quantity' => 10], $manager);
+        $orderService = app(OrderService::class);
+        $order = $orderService->create(Customer::factory()->create(), null, $manager, [['product_id' => $product->id, 'quantity' => 10]]);
+
+        $orderService->validate($order, $manager);
+        $this->assertTrue($arrival->refresh()->isArchived());
+
+        $orderService->cancel($order->refresh(), $manager);
+        $this->assertFalse($arrival->refresh()->isArchived());
+    }
+
+    public function test_the_archive_lists_only_sold_out_arrivals(): void
+    {
+        $archived = Arrival::factory()->archived()->create();
+        $open = Arrival::factory()->create();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->get(route('admin.arrivals.index', ['vue' => 'archives']))
+            ->assertOk()->assertSee($archived->label)->assertDontSee($open->label);
+
+        $this->actingAs($admin)->get(route('admin.arrivals.index'))
+            ->assertOk()->assertSee($open->label)->assertDontSee($archived->label);
+    }
+
+    public function test_the_arrival_record_gives_quantities_revenue_costs_and_profit(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        $arrival = Arrival::factory()->create();
+        app(StockService::class)->receive($product, ['arrival_id' => $arrival->id, 'lot_number' => 'L1', 'quantity' => 10, 'unit_cost' => 400], $manager);
+        ArrivalExpense::factory()->for($arrival)->create(['amount' => 500]);
+        $orderService = app(OrderService::class);
+        $sold = $orderService->create(Customer::factory()->create(), null, $manager, [['product_id' => $product->id, 'quantity' => 6]]);
+        $orderService->validate($sold, $manager);
+        $cancelled = $orderService->create(Customer::factory()->create(), null, $manager, [['product_id' => $product->id, 'quantity' => 2]]);
+        $orderService->validate($cancelled, $manager);
+        $orderService->cancel($cancelled->refresh(), $manager);
+
+        $summary = app(ArrivalService::class)->summary($arrival->refresh());
+
+        $this->assertSame(10, $summary['received']);
+        $this->assertSame(6, $summary['sold']);
+        $this->assertSame(4, $summary['remaining']);
+        $this->assertSame(6000.0, $summary['revenue']);
+        $this->assertSame(4000.0, $summary['purchaseCost']);
+        $this->assertSame(500.0, $summary['expenses']);
+        $this->assertSame(3600.0, $summary['grossMargin']);
+        $this->assertSame(1500.0, $summary['profit']);
+
+        $this->actingAs($manager)->get(route('admin.arrivals.show', $arrival))->assertOk()->assertSee($arrival->label);
+    }
+
+    public function test_only_an_arrival_without_lots_can_be_deleted(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $used = Arrival::factory()->create();
+        StockBatch::factory()->create(['arrival_id' => $used->id]);
+        $empty = Arrival::factory()->create();
+
+        $this->actingAs($admin)->delete(route('admin.arrivals.destroy', $used))->assertSessionHas('error');
+        $this->actingAs($admin)->delete(route('admin.arrivals.destroy', $empty))->assertRedirect(route('admin.arrivals.index'));
+
+        $this->assertModelExists($used);
+        $this->assertModelMissing($empty);
+    }
+
+    public function test_staff_record_and_remove_expenses_of_an_arrival(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $arrival = Arrival::factory()->create();
+
+        $this->actingAs($manager)->post(route('admin.arrivals.expenses.store', $arrival), ['label' => '', 'amount' => 0, 'spent_at' => today()->toDateString()])
+            ->assertSessionHasErrors(['label', 'amount']);
+
+        $this->actingAs($manager)->post(route('admin.arrivals.expenses.store', $arrival), ['label' => 'Dédouanement', 'amount' => 180000, 'account' => 'banque', 'spent_at' => today()->toDateString()])
+            ->assertSessionHas('success');
+        $expense = $arrival->expenses()->sole();
+        $this->assertSame('180000.00', $expense->amount);
+        $this->assertSame(TreasuryAccount::Bank, $expense->account);
+
+        $this->actingAs($manager)->delete(route('admin.arrivals.expenses.destroy', [$arrival, $expense]))->assertSessionHas('success');
+        $this->assertModelMissing($expense);
+    }
+
+    public function test_an_expense_cannot_be_removed_through_another_arrival(): void
+    {
+        $expense = ArrivalExpense::factory()->create();
+
+        $this->actingAs(User::factory()->create())
+            ->delete(route('admin.arrivals.expenses.destroy', [Arrival::factory()->create(), $expense]))
+            ->assertNotFound();
+
+        $this->assertModelExists($expense);
+    }
+}
