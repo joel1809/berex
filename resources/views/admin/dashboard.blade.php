@@ -1,8 +1,7 @@
 <x-layouts.app title="Tableau de bord">
   <div class="page-head">
     <div>
-      <h1 class="h4 mb-1">Bonjour, {{ auth()->user()->name }}</h1>
-      <p class="text-secondary mb-0">Vue d'ensemble du stock de consommables et des commandes.</p>
+      <h1 class="h4 mb-0">Bonjour, {{ auth()->user()->name }}</h1>
     </div>
     <span class="date-chip d-none d-sm-inline-flex"><i class="bi bi-calendar3"></i><span>{{ ucfirst(now()->translatedFormat('l j F Y')) }}</span></span>
   </div>
@@ -54,7 +53,7 @@
   <section class="card mb-4">
     <div class="card-pad pb-0"><div class="card-title-row"><h2>Clients qui n'ont pas encore payé</h2><a href="{{ route('admin.orders.index', ['payment' => 'unpaid']) }}" class="small fw-semibold">Toutes les commandes non soldées</a></div></div>
     @if ($debtors->isEmpty())
-      <x-empty icon="bi-check2-circle" title="Aucun impayé" text="Toutes les ventes validées sont soldées." />
+      <x-empty icon="bi-check2-circle" title="Aucun impayé" />
     @else
       <div class="table-responsive">
         <table class="table data-table mb-0">

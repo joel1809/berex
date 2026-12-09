@@ -9,7 +9,7 @@
       @csrf
       <div class="modal-header"><h2 class="modal-title h5">Ajuster le lot {{ $batch->lot_number }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
       <div class="modal-body">
-        <p class="text-secondary small">{{ $batch->product->name }} · stock actuel du lot : <strong>{{ $batch->quantity }}</strong>. Saisissez la quantité réellement comptée.</p>
+        <p class="text-secondary small">{{ $batch->product->name }} · stock actuel du lot : <strong>{{ $batch->quantity }}</strong></p>
         <div class="mb-3">
           <label class="form-label" for="counted-{{ $batch->id }}">Quantité comptée <span class="req">*</span></label>
           <input type="number" min="0" class="form-control" id="counted-{{ $batch->id }}" name="counted_quantity" value="{{ $batch->quantity }}" required>
@@ -30,7 +30,7 @@
       @csrf
       <div class="modal-header"><h2 class="modal-title h5">Retirer le lot {{ $batch->lot_number }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
       <div class="modal-body">
-        <p class="text-secondary small">Les <strong>{{ $batch->quantity }}</strong> unité(s) restantes de ce lot seront sorties du stock (destruction, péremption, rappel de lot...).</p>
+        <p class="text-secondary small">Les <strong>{{ $batch->quantity }}</strong> unité(s) seront sorties du stock.</p>
         <label class="form-label" for="reason-wo-{{ $batch->id }}">Motif <span class="req">*</span></label>
         <input type="text" class="form-control" id="reason-wo-{{ $batch->id }}" name="reason" value="{{ $batch->isExpired() ? 'Lot périmé' : '' }}" required maxlength="255">
       </div>

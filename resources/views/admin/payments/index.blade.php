@@ -1,5 +1,5 @@
 <x-layouts.app title="Paiements">
-  <x-page-head title="Paiements" subtitle="Encaissements enregistrés sur les commandes." :breadcrumbs="['Paiements']" />
+  <x-page-head title="Paiements" :breadcrumbs="['Paiements']" />
 
   <section class="row g-3 mb-4">
     <x-kpi icon="bi-cash-coin" label="Encaissé ce mois" :value="\App\Support\Money::format($monthTotal)" />

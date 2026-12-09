@@ -1,5 +1,5 @@
 <x-layouts.app title="Clients">
-  <x-page-head title="Clients" subtitle="Cliniques (plusieurs acheteurs autorisés) et particuliers." :breadcrumbs="['Clients']">
+  <x-page-head title="Clients" :breadcrumbs="['Clients']">
     <a href="{{ route('admin.customers.create', ['type' => 'particulier']) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-person-plus me-1"></i>Particulier</a>
     <a href="{{ route('admin.customers.create', ['type' => 'clinique']) }}" class="btn btn-primary btn-sm"><i class="bi bi-hospital me-1"></i>Clinique</a>
   </x-page-head>

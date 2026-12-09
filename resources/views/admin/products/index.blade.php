@@ -1,5 +1,5 @@
 <x-layouts.app title="Produits">
-  <x-page-head title="Produits" subtitle="Catalogue des consommables médicaux et état du stock." :breadcrumbs="['Catalogue', 'Produits']">
+  <x-page-head title="Produits" :breadcrumbs="['Catalogue', 'Produits']">
     <a href="{{ route('admin.stock.entries.create') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-arrow-in-down me-1"></i>Réception</a>
     <a href="{{ route('admin.products.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Nouveau produit</a>
   </x-page-head>
@@ -38,7 +38,7 @@
     </x-filter-bar>
 
     @if ($products->isEmpty())
-      <x-empty icon="bi-capsule" title="Aucun produit" text="Ajoutez votre premier consommable ou modifiez les filtres.">
+      <x-empty icon="bi-capsule" title="Aucun produit">
         <a href="{{ route('admin.products.create') }}" class="btn btn-primary btn-sm mt-2">Nouveau produit</a>
       </x-empty>
     @else

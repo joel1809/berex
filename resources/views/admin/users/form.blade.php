@@ -11,8 +11,7 @@
         <div class="col-md-6"><x-input name="email" type="email" label="E-mail" :value="$user->email" required /></div>
         <div class="col-md-6"><x-input name="phone" type="tel" label="Téléphone" :value="$user->phone" /></div>
         <div class="col-md-6">
-          <x-select name="role" label="Rôle" :value="$user->role" required :options="[\App\Enums\UserRole::Manager->value => \App\Enums\UserRole::Manager->label(), \App\Enums\UserRole::Admin->value => \App\Enums\UserRole::Admin->label()]"
-            hint="Le gestionnaire gère stock, clients et commandes ; l'administrateur gère aussi le personnel." />
+          <x-select name="role" label="Rôle" :value="$user->role" required :options="[\App\Enums\UserRole::Manager->value => \App\Enums\UserRole::Manager->label(), \App\Enums\UserRole::Admin->value => \App\Enums\UserRole::Admin->label()]" />
         </div>
         <div class="col-md-6"><x-input name="password" type="password" label="Mot de passe" :required="! $editing" autocomplete="new-password" :hint="$editing ? 'Laisser vide pour ne pas le changer.' : 'Au moins 8 caractères.'" /></div>
         <div class="col-md-6 d-flex align-items-center"><x-switch name="is_active" label="Compte actif" :checked="$user->is_active" /></div>

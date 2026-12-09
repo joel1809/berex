@@ -31,7 +31,7 @@
   <section class="card mb-3">
     <div class="card-pad pb-0"><div class="card-title-row"><h2>Produits reçus</h2><span class="cell-sub">Marge sur les ventes : @money($summary['grossMargin'])</span></div></div>
     @if ($summary['lines']->isEmpty())
-      <x-empty icon="bi-box" title="Aucun produit reçu" text="Ajoutez chaque produit de la commande fournisseur avec son lot, sa quantité et son coût d'achat.">
+      <x-empty icon="bi-box" title="Aucun produit reçu">
         <a href="{{ route('admin.stock.entries.create', ['arrival' => $arrival->id]) }}" class="btn btn-primary btn-sm mt-2">Ajouter un produit reçu</a>
       </x-empty>
     @else

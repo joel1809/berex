@@ -6,7 +6,6 @@
 @endphp
 <x-layouts.app :title="$title">
   <x-page-head :title="$title"
-    :subtitle="$isIncome ? 'Argent reçu hors ventes : apport, solde d\'ouverture d\'un compte, autre recette.' : 'Argent sorti hors achats fournisseurs et frais d\'arrivage.'"
     :breadcrumbs="['Comptabilité', 'Dépenses & recettes' => route('admin.accounting.entries.index'), $editing ? 'Modifier' : 'Nouvelle']" />
 
   <x-form-errors />
@@ -18,8 +17,7 @@
     <section class="card card-pad mb-3">
       <div class="row g-3">
         <div class="col-md-6">
-          <x-select name="category" label="Catégorie" :value="$entry->category" :options="collect($categories)->mapWithKeys(fn ($category) => [$category->value => $category->label()])" placeholder="Choisir..." required
-            :hint="$isIncome ? 'Le solde d\'ouverture et l\'apport ne comptent pas dans le bénéfice.' : 'Le retrait de l\'exploitant ne compte pas dans le bénéfice.'" />
+          <x-select name="category" label="Catégorie" :value="$entry->category" :options="collect($categories)->mapWithKeys(fn ($category) => [$category->value => $category->label()])" placeholder="Choisir..." required />
         </div>
         <div class="col-md-6"><x-select name="account" :label="$isIncome ? 'Reçu sur' : 'Payé depuis'" :value="$entry->account" :options="\App\Enums\TreasuryAccount::options()" required /></div>
         <div class="col-md-6"><x-input name="label" label="Libellé" :value="$entry->label" :placeholder="$isIncome ? 'Apport en capital...' : 'Loyer du mois de mars...'" required /></div>

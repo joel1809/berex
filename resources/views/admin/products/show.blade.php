@@ -19,7 +19,7 @@
   <section class="card mb-3">
     <div class="card-pad pb-0"><div class="card-title-row"><h2>Lots en stock</h2><span class="cell-sub">Ordre de sortie : premier périmé, premier sorti</span></div></div>
     @if ($batches->isEmpty())
-      <x-empty icon="bi-box" title="Aucun lot en stock" text="Enregistrez une réception pour approvisionner ce produit." />
+      <x-empty icon="bi-box" title="Aucun lot en stock" />
     @else
       <div class="table-responsive">
         <table class="table data-table mb-0">

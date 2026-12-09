@@ -1,5 +1,5 @@
 <x-layouts.app title="Lots et péremptions">
-  <x-page-head title="Lots et péremptions" subtitle="Chaque réception crée un lot. Les commandes puisent d'abord dans les lots qui expirent le plus tôt." :breadcrumbs="['Inventaire', 'Lots']">
+  <x-page-head title="Lots et péremptions" :breadcrumbs="['Inventaire', 'Lots']">
     <a href="{{ route('admin.stock.entries.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-in-down me-1"></i>Réception</a>
   </x-page-head>
   <x-form-errors />
@@ -21,7 +21,7 @@
     </x-filter-bar>
 
     @if ($batches->isEmpty())
-      <x-empty icon="bi-boxes" title="Aucun lot" text="Aucun lot en stock ne correspond à ces critères." />
+      <x-empty icon="bi-boxes" title="Aucun lot" />
     @else
       <div class="table-responsive">
         <table class="table data-table mb-0">

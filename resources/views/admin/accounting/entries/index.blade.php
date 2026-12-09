@@ -1,5 +1,5 @@
 <x-layouts.app title="Dépenses & recettes">
-  <x-page-head title="Dépenses & recettes" subtitle="Loyer, salaires, taxes, apports... tout ce qui n'est ni une vente ni un achat fournisseur." :breadcrumbs="['Comptabilité', 'Dépenses & recettes']">
+  <x-page-head title="Dépenses & recettes" :breadcrumbs="['Comptabilité', 'Dépenses & recettes']">
     <a href="{{ route('admin.accounting.entries.create', ['type' => 'recette']) }}" class="btn btn-outline-success btn-sm"><i class="bi bi-plus-circle me-1"></i>Nouvelle recette</a>
     <a href="{{ route('admin.accounting.entries.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-dash-circle me-1"></i>Nouvelle dépense</a>
   </x-page-head>

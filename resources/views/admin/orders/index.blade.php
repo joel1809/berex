@@ -1,5 +1,5 @@
 <x-layouts.app title="Commandes">
-  <x-page-head title="Commandes" subtitle="Commandes des cliniques et des particuliers, de la demande à la livraison." :breadcrumbs="['Commandes']">
+  <x-page-head title="Commandes" :breadcrumbs="['Commandes']">
     <a href="{{ route('admin.orders.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-cart-plus me-1"></i>Nouvelle commande</a>
   </x-page-head>
 

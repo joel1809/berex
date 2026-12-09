@@ -1,7 +1,6 @@
 @php($editing = $order->exists)
 <x-layouts.app :title="$editing ? 'Modifier '.$order->reference : 'Nouvelle commande'">
   <x-page-head :title="$editing ? 'Modifier la commande '.$order->reference : 'Nouvelle commande'"
-    :subtitle="$editing ? 'Corrigez le client, les produits ou les quantités. Si la commande est déjà sortie du stock, le stock est réajusté automatiquement.' : 'Saisie d\'une commande pour une clinique ou un particulier (téléphone, e-mail, comptoir...).'"
     :breadcrumbs="$editing ? ['Commandes' => route('admin.orders.index'), $order->reference => route('admin.orders.show', $order), 'Modifier'] : ['Commandes' => route('admin.orders.index'), 'Nouvelle']" />
   <x-form-errors />
 
@@ -33,18 +32,17 @@
                   @endforeach
                 @endforeach
               </select>
-              <div class="form-text">Pour une clinique : la personne qui a passé la commande (téléphone, e-mail...).</div>
               @error('contact_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-4">
-              <x-input name="ordered_at" type="date" label="Date de la vente" :value="$order->ordered_at?->toDateString()" :max="today()->toDateString()" required hint="Modifiable si la vente est saisie après coup." />
+              <x-input name="ordered_at" type="date" label="Date de la vente" :value="$order->ordered_at?->toDateString()" :max="today()->toDateString()" required />
             </div>
             <div class="col-md-8"><x-input name="delivery_address" label="Adresse de livraison" :value="$order->delivery_address" data-delivery-address /></div>
           </div>
         </section>
 
         <section class="card mb-3">
-          <div class="card-pad pb-0"><h2 class="form-section-title">Articles</h2><p class="form-section-desc mb-0">Le stock est vérifié et sorti lors de la validation : lots les plus proches de la péremption d'abord, puis les arrivages les plus anciens. La provenance s'affiche sur la commande.</p></div>
+          <div class="card-pad pb-0"><h2 class="form-section-title">Articles</h2></div>
           @include('orders._lines', ['products' => $products, 'initialLines' => $initialLines, 'frozenPrices' => $frozenPrices])
         </section>
 

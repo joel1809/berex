@@ -1,5 +1,5 @@
 <x-layouts.app title="Réception de stock">
-  <x-page-head title="Réception de stock" subtitle="Enregistrez un lot reçu d'un fournisseur : il devient disponible à la vente immédiatement." :breadcrumbs="['Inventaire', 'Réception']" />
+  <x-page-head title="Réception de stock" :breadcrumbs="['Inventaire', 'Réception']" />
 
   <x-form-errors />
 
@@ -7,7 +7,7 @@
     @csrf
     <section class="card card-pad mb-3">
       <h2 class="form-section-title">Arrivage</h2>
-      <p class="form-section-desc">La commande fournisseur dont fait partie ce lot : elle regroupe les produits arrivés ensemble et passe aux archives quand tout est vendu. <a href="{{ route('admin.arrivals.create') }}">Nouvel arrivage</a></p>
+      <p class="form-section-desc"><a href="{{ route('admin.arrivals.create') }}">Nouvel arrivage</a></p>
       <div class="row g-3">
         <div class="col-md-8">
           <x-select name="arrival_id" label="Arrivage" :value="$selectedArrival?->id" placeholder="Hors arrivage"
@@ -18,7 +18,7 @@
 
     <section class="card card-pad mb-3">
       <h2 class="form-section-title">Produit reçu</h2>
-      <p class="form-section-desc">Le produit doit exister au catalogue. <a href="{{ route('admin.products.create') }}">Créer un produit</a></p>
+      <p class="form-section-desc"><a href="{{ route('admin.products.create') }}">Créer un produit</a></p>
       <div class="row g-3">
         <div class="col-md-8">
           <x-select name="product_id" label="Produit" :value="$selectedProductId" required placeholder="Choisir un produit..."
@@ -33,7 +33,6 @@
 
     <section class="card card-pad mb-3">
       <h2 class="form-section-title">Lot</h2>
-      <p class="form-section-desc">Le numéro de lot et la date de péremption figurent sur l'emballage.</p>
       <div class="row g-3">
         <div class="col-md-4"><x-input name="lot_number" label="Numéro de lot" required /></div>
         <div class="col-md-4"><x-input name="quantity" type="number" min="1" label="Quantité reçue" required /></div>

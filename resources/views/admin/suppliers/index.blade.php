@@ -1,5 +1,5 @@
 <x-layouts.app title="Fournisseurs">
-  <x-page-head title="Fournisseurs" subtitle="Laboratoires et grossistes qui vous livrent." :breadcrumbs="['Inventaire', 'Fournisseurs']">
+  <x-page-head title="Fournisseurs" :breadcrumbs="['Inventaire', 'Fournisseurs']">
     <a href="{{ route('admin.suppliers.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Nouveau fournisseur</a>
   </x-page-head>
 

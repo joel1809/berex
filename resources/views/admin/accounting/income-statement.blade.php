@@ -1,5 +1,5 @@
 <x-layouts.app title="Compte de résultat">
-  <x-page-head title="Compte de résultat" :subtitle="'Du '.$from->format('d/m/Y').' au '.$to->format('d/m/Y').' — ventes validées ou livrées, à leur date de vente.'" :breadcrumbs="['Comptabilité', 'Compte de résultat']" />
+  <x-page-head title="Compte de résultat" :subtitle="'Du '.$from->format('d/m/Y').' au '.$to->format('d/m/Y')" :breadcrumbs="['Comptabilité', 'Compte de résultat']" />
 
   <section class="row g-3 mb-4">
     <x-kpi icon="bi-cash-stack" label="Chiffre d'affaires" :value="\App\Support\Money::format($statement['revenue'])" />
@@ -33,6 +33,5 @@
         </tfoot>
       </table>
     </div>
-    <p class="card-pad small text-secondary mb-0">Les paiements aux fournisseurs ne sont pas des charges : le coût des marchandises compte au moment où elles sont vendues. Les apports, retraits de l'exploitant et soldes d'ouverture ne modifient pas le résultat.</p>
   </div>
 </x-layouts.app>

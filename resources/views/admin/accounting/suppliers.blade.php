@@ -1,5 +1,5 @@
 <x-layouts.app title="Dettes fournisseurs">
-  <x-page-head title="Dettes fournisseurs" subtitle="Valeur d'achat des lots reçus de chaque fournisseur, moins ce qui lui a été payé." :breadcrumbs="['Comptabilité', 'Dettes fournisseurs']">
+  <x-page-head title="Dettes fournisseurs" :breadcrumbs="['Comptabilité', 'Dettes fournisseurs']">
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#supplierPaymentModal"><i class="bi bi-cash-coin me-1"></i>Payer un fournisseur</button>
   </x-page-head>
 
@@ -12,7 +12,7 @@
   <section class="card mb-3">
     <div class="card-pad pb-0"><div class="card-title-row"><h2>Situation par fournisseur</h2><span class="cell-sub">Pour régler un arrivage précis, utilisez sa fiche.</span></div></div>
     @if ($balances->isEmpty())
-      <x-empty icon="bi-truck" title="Aucun achat fournisseur" text="Les montants apparaissent dès qu'un lot est réceptionné avec un fournisseur et un coût d'achat." />
+      <x-empty icon="bi-truck" title="Aucun achat fournisseur" />
     @else
       <div class="table-responsive">
         <table class="table data-table mb-0">

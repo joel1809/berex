@@ -1,5 +1,5 @@
 <x-layouts.app title="Arrivages">
-  <x-page-head title="Arrivages" subtitle="Commandes fournisseur reçues en stock. Un arrivage passe aux archives dès que tout ce qu'il contenait est vendu." :breadcrumbs="['Inventaire', 'Arrivages']">
+  <x-page-head title="Arrivages" :breadcrumbs="['Inventaire', 'Arrivages']">
     <a href="{{ route('admin.arrivals.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Nouvel arrivage</a>
   </x-page-head>
 
@@ -22,8 +22,7 @@
     @endif
 
     @if ($arrivals->isEmpty())
-      <x-empty icon="bi-truck" :title="$showArchive ? 'Aucun arrivage archivé' : 'Aucun arrivage en cours'"
-        :text="$showArchive ? 'Les arrivages entièrement vendus apparaîtront ici.' : 'Créez un arrivage à chaque commande fournisseur reçue, puis ajoutez-y les produits.'">
+      <x-empty icon="bi-truck" :title="$showArchive ? 'Aucun arrivage archivé' : 'Aucun arrivage en cours'">
         @unless ($showArchive)<a href="{{ route('admin.arrivals.create') }}" class="btn btn-primary btn-sm mt-2">Nouvel arrivage</a>@endunless
       </x-empty>
     @else

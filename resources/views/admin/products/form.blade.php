@@ -1,6 +1,6 @@
 @php($editing = $product->exists)
 <x-layouts.app :title="$editing ? 'Modifier '.$product->name : 'Nouveau produit'">
-  <x-page-head :title="$editing ? 'Modifier le produit' : 'Nouveau produit'" :subtitle="$editing ? $product->reference.' · '.$product->name : 'Ajouter un consommable au catalogue. Le stock s\'alimente ensuite par les réceptions.'"
+  <x-page-head :title="$editing ? 'Modifier le produit' : 'Nouveau produit'" :subtitle="$editing ? $product->reference.' · '.$product->name : null"
     :breadcrumbs="['Produits' => route('admin.products.index'), $editing ? 'Modifier' : 'Nouveau']" />
 
   <x-form-errors />
@@ -11,12 +11,11 @@
 
     <section class="card card-pad mb-3">
       <h2 class="form-section-title">Identification</h2>
-      <p class="form-section-desc">Comment le produit apparaît dans le catalogue et sur les bons de commande.</p>
       <div class="row g-3">
         <div class="col-md-4"><x-input name="reference" label="Référence (SKU)" :value="$product->reference" required placeholder="GANT-NIT-M" /></div>
         <div class="col-md-8"><x-input name="name" label="Désignation" :value="$product->name" required placeholder="Gants d'examen nitrile, taille M (boîte de 100)" /></div>
         <div class="col-md-4">
-          <x-select name="type" label="Type de produit" :value="$product->type" :options="collect(\App\Enums\ProductType::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()])" placeholder="Non précisé" hint="Sony (origine) ou compatible." />
+          <x-select name="type" label="Type de produit" :value="$product->type" :options="collect(\App\Enums\ProductType::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()])" placeholder="Non précisé" />
         </div>
         <div class="col-md-4">
           <x-select name="category_id" label="Catégorie" :value="$product->category_id" :options="$categories->pluck('name', 'id')" placeholder="Sans catégorie" />
@@ -29,10 +28,9 @@
 
     <section class="card card-pad mb-3">
       <h2 class="form-section-title">Prix et stock</h2>
-      <p class="form-section-desc">Le prix est figé sur chaque commande au moment où elle est passée.</p>
       <div class="row g-3">
         <div class="col-md-4"><x-input name="unit_price" type="number" step="0.01" min="0" label="Prix unitaire ({{ config('berex.currency') }})" :value="$product->unit_price" required /></div>
-        <div class="col-md-4"><x-input name="alert_threshold" type="number" min="0" label="Seuil d'alerte" :value="$product->alert_threshold" required hint="Un e-mail est envoyé au personnel quand le stock atteint ce seuil, puis en cas de rupture." /></div>
+        <div class="col-md-4"><x-input name="alert_threshold" type="number" min="0" label="Seuil d'alerte" :value="$product->alert_threshold" required /></div>
         <div class="col-md-4 d-flex align-items-center"><x-switch name="is_active" label="Produit actif (visible et commandable)" :checked="$product->is_active" /></div>
       </div>
     </section>

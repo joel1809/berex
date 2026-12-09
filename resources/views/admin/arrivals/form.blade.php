@@ -1,7 +1,6 @@
 @php($editing = $arrival->exists)
 <x-layouts.app :title="$editing ? 'Modifier '.$arrival->label : 'Nouvel arrivage'">
   <x-page-head :title="$editing ? 'Modifier '.$arrival->label : 'Nouvel arrivage'"
-    :subtitle="$editing ? null : 'Une commande fournisseur reçue en stock. Le numéro est attribué automatiquement (Commande 1, 2, 3... de l\'année).'"
     :breadcrumbs="['Arrivages' => route('admin.arrivals.index'), $editing ? 'Modifier' : 'Nouveau']" />
 
   <x-form-errors />

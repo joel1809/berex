@@ -1,6 +1,6 @@
 @php($showCustomer = $showCustomer ?? true)
 @if ($orders->isEmpty())
-  <x-empty icon="bi-receipt" title="Aucune commande" text="Aucune commande ne correspond à ces critères." />
+  <x-empty icon="bi-receipt" title="Aucune commande" />
 @else
   <div class="table-responsive">
     <table class="table data-table mb-0">

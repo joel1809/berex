@@ -1,5 +1,5 @@
 <x-layouts.app title="Trésorerie">
-  <x-page-head title="Trésorerie" subtitle="Soldes des comptes et journal de tous les mouvements d'argent." :breadcrumbs="['Comptabilité', 'Trésorerie']">
+  <x-page-head title="Trésorerie" :breadcrumbs="['Comptabilité', 'Trésorerie']">
     <a href="{{ route('admin.accounting.entries.create') }}" class="btn btn-outline-danger btn-sm"><i class="bi bi-dash-circle me-1"></i>Nouvelle dépense</a>
     <a href="{{ route('admin.accounting.entries.create', ['type' => 'recette']) }}" class="btn btn-outline-success btn-sm"><i class="bi bi-plus-circle me-1"></i>Nouvelle recette</a>
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#transferModal"><i class="bi bi-arrow-left-right me-1"></i>Virement entre comptes</button>
@@ -72,7 +72,6 @@
         @csrf
         <div class="modal-header"><h2 class="modal-title h5">Virement entre comptes</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
         <div class="modal-body">
-          <p class="small text-secondary">Par exemple : versement des espèces de la caisse à la banque. Le bénéfice n'est pas modifié.</p>
           <div class="row g-3">
             <div class="col-sm-6"><x-select name="from_account" label="De" :options="\App\Enums\TreasuryAccount::options()" :value="\App\Enums\TreasuryAccount::Cash" required /></div>
             <div class="col-sm-6"><x-select name="to_account" label="Vers" :options="\App\Enums\TreasuryAccount::options()" :value="\App\Enums\TreasuryAccount::Bank" required /></div>

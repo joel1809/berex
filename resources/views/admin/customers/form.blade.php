@@ -1,6 +1,6 @@
 @php($editing = $customer->exists)
 <x-layouts.app :title="$editing ? 'Modifier '.$customer->name : 'Nouveau client'">
-  <x-page-head :title="$editing ? 'Modifier le client' : 'Nouveau client'" :subtitle="$editing ? $customer->name : 'Pour une clinique, vous ajouterez ensuite les personnes qui passent commande pour elle.'"
+  <x-page-head :title="$editing ? 'Modifier le client' : 'Nouveau client'" :subtitle="$editing ? $customer->name : null"
     :breadcrumbs="['Clients' => route('admin.customers.index'), $editing ? 'Modifier' : 'Nouveau']" />
   <x-form-errors />
 
@@ -21,7 +21,6 @@
 
     <section class="card card-pad mb-3">
       <h2 class="form-section-title">Coordonnées</h2>
-      <p class="form-section-desc">Nom de l'établissement pour une clinique, nom complet pour un particulier.</p>
       <div class="row g-3">
         <div class="col-md-6"><x-input name="name" label="Nom" :value="$customer->name" required /></div>
         <div class="col-md-6"><x-input name="tax_number" label="N° contribuable / RCCM" :value="$customer->tax_number" /></div>

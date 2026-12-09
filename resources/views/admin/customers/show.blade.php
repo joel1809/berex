@@ -50,7 +50,7 @@
       </div>
     </div>
     @if ($contacts->isEmpty())
-      <x-empty icon="bi-person-lines-fill" title="Aucun demandeur" :text="$customer->isClinic() ? 'Ajoutez les personnes de la clinique qui vous passent commande : vous les choisirez lors de la saisie.' : null" />
+      <x-empty icon="bi-person-lines-fill" title="Aucun demandeur" />
     @else
       <div class="table-responsive">
         <table class="table data-table mb-0">

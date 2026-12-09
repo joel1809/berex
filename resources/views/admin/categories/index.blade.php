@@ -1,5 +1,5 @@
 <x-layouts.app title="Catégories">
-  <x-page-head title="Catégories" subtitle="Classez vos consommables : gants, seringues, pansements, perfusion..." :breadcrumbs="['Catalogue', 'Catégories']" />
+  <x-page-head title="Catégories" :breadcrumbs="['Catalogue', 'Catégories']" />
   <x-form-errors />
 
   <div class="row g-3">
