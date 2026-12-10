@@ -57,7 +57,13 @@
           <ul class="info-list mb-3">
             <li><span>Articles</span><strong data-order-count>0</strong></li>
             <li><span>Total</span><strong class="grand" data-order-total>0 {{ config('berex.currency') }}</strong></li>
+            @if ($editing && $order->hasPayments())
+              <li><span>Déjà encaissé</span><strong>@money($order->amountPaid())</strong></li>
+            @endif
           </ul>
+          @if ($editing && $order->hasPayments())
+            <p class="small text-secondary">Le nouveau total ne peut pas être inférieur au montant déjà encaissé.</p>
+          @endif
           <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check2 me-1"></i>{{ $editing ? 'Enregistrer les corrections' : 'Créer la commande' }}</button>
           <a href="{{ $editing ? route('admin.orders.show', $order) : route('admin.orders.index') }}" class="btn btn-outline-secondary w-100 mt-2">Annuler</a>
         </div>

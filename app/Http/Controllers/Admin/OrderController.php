@@ -68,7 +68,7 @@ class OrderController extends Controller
 
         if (! $order->isEditable()) {
             return redirect()->route('admin.orders.show', $order)
-                ->with('error', 'Cette commande ne peut plus être modifiée : elle est annulée ou un paiement a déjà été enregistré.');
+                ->with('error', 'Une commande annulée ne peut plus être modifiée.');
         }
 
         $orderedProductIds = $order->items->pluck('product_id');

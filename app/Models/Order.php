@@ -112,11 +112,12 @@ class Order extends Model
     }
 
     /**
-     * Lines can be corrected as long as no money has been collected on the order.
+     * Lines can be corrected as long as the order is not cancelled, even once it has been paid:
+     * the correction must then keep the total at or above the amount already collected.
      */
     public function isEditable(): bool
     {
-        return $this->status !== OrderStatus::Cancelled && ! $this->hasPayments();
+        return $this->status !== OrderStatus::Cancelled;
     }
 
     /**

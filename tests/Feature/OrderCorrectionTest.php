@@ -111,24 +111,66 @@ class OrderCorrectionTest extends TestCase
         $this->assertSame(50, $product->refresh()->stock_quantity);
     }
 
-    public function test_an_order_with_a_payment_can_be_neither_corrected_nor_deleted(): void
+    public function test_a_paid_order_can_be_corrected_but_not_deleted(): void
     {
         $manager = User::factory()->manager()->create();
-        $product = Product::factory()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        StockBatch::factory()->for($product)->create(['quantity' => 50, 'quantity_received' => 50]);
         $customer = Customer::factory()->create();
-        $order = app(OrderService::class)->create($customer, null, $manager, [['product_id' => $product->id, 'quantity' => 2]]);
-        Payment::factory()->for($order)->create(['amount' => 1]);
+        $orderService = app(OrderService::class);
+        $order = $orderService->create($customer, null, $manager, [['product_id' => $product->id, 'quantity' => 2]]);
+        $orderService->validate($order, $manager);
+        Payment::factory()->for($order)->create(['amount' => 2000]);
+
+        $this->actingAs($manager)->get(route('admin.orders.show', $order))
+            ->assertSee(route('admin.orders.edit', $order))
+            ->assertDontSee('data-confirm-label="Supprimer"', false);
+        $this->actingAs($manager)->get(route('admin.orders.edit', $order))->assertOk()->assertSee('Déjà encaissé');
 
         $this->actingAs($manager)->put(route('admin.orders.update', $order), [
             'customer_id' => $customer->id,
             'ordered_at' => today()->toDateString(),
-            'items' => [['product_id' => $product->id, 'quantity' => 1]],
-        ])->assertSessionHas('error');
-        $this->actingAs($manager)->delete(route('admin.orders.destroy', $order))->assertSessionHas('error');
-        $this->actingAs($manager)->get(route('admin.orders.edit', $order))->assertRedirect(route('admin.orders.show', $order));
+            'items' => [['product_id' => $product->id, 'quantity' => 5]],
+        ])->assertSessionHas('success');
 
-        $this->assertSame(2, $order->items()->sole()->quantity);
+        $this->assertSame(5, $order->items()->sole()->quantity);
+        $this->assertSame('5000.00', $order->refresh()->total_amount);
+        $this->assertSame(3000.0, $order->balanceDue());
+        $this->assertSame(45, $product->refresh()->stock_quantity);
+
+        $this->actingAs($manager)->delete(route('admin.orders.destroy', $order))->assertSessionHas('error');
         $this->assertModelExists($order);
+    }
+
+    public function test_a_paid_order_cannot_be_corrected_below_the_amount_collected(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        StockBatch::factory()->for($product)->create(['quantity' => 50, 'quantity_received' => 50]);
+        $customer = Customer::factory()->create();
+        $orderService = app(OrderService::class);
+        $order = $orderService->create($customer, null, $manager, [['product_id' => $product->id, 'quantity' => 5]]);
+        $orderService->validate($order, $manager);
+        Payment::factory()->for($order)->create(['amount' => 5000]);
+
+        $this->actingAs($manager)->put(route('admin.orders.update', $order), [
+            'customer_id' => $customer->id,
+            'ordered_at' => today()->toDateString(),
+            'items' => [['product_id' => $product->id, 'quantity' => 4]],
+        ])->assertSessionHas('error');
+
+        $this->assertSame(5, $order->items()->sole()->quantity);
+        $this->assertSame('5000.00', $order->refresh()->total_amount);
+        $this->assertSame(45, $product->refresh()->stock_quantity);
+    }
+
+    public function test_a_cancelled_order_cannot_be_corrected(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $order = app(OrderService::class)->create(Customer::factory()->create(), null, $manager, [['product_id' => Product::factory()->create()->id, 'quantity' => 1]]);
+        app(OrderService::class)->cancel($order, $manager);
+
+        $this->actingAs($manager)->get(route('admin.orders.edit', $order))->assertRedirect(route('admin.orders.show', $order));
     }
 
     public function test_a_sale_is_recorded_on_the_chosen_day_but_never_in_the_future(): void

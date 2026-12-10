@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -61,6 +62,8 @@ class OrderService
      *
      * If its goods already left the stock, they are put back into their lots and taken out again
      * with the new quantities. Prices of products already on the order stay as they were.
+     * A paid order can be corrected too, but its new total cannot fall below what was already collected,
+     * since the application does not handle refunds.
      *
      * @param  array<int, array{product_id: int|string, quantity: int|string, arrival_id?: int|string|null}>  $lines
      * @param  array{ordered_at?: ?string, delivery_address?: ?string, notes?: ?string}  $details
@@ -74,7 +77,7 @@ class OrderService
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if (! $order->isEditable()) {
-                throw new BusinessRuleException('Cette commande ne peut plus être modifiée : elle est annulée ou un paiement a déjà été enregistré.');
+                throw new BusinessRuleException('Une commande annulée ne peut plus être modifiée.');
             }
 
             $frozenPrices = $order->items()->pluck('unit_price', 'product_id');
@@ -87,6 +90,16 @@ class OrderService
 
             $order->items()->delete();
             $this->replaceItems($order, $products, $linesByProduct, $frozenPrices->all());
+
+            $amountPaid = (float) $order->payments()->sum('amount');
+
+            if ((float) $order->total_amount + 0.001 < $amountPaid) {
+                throw new BusinessRuleException(sprintf(
+                    'Le nouveau total (%s) serait inférieur au montant déjà encaissé (%s) : la correction est refusée.',
+                    Money::format((float) $order->total_amount),
+                    Money::format($amountPaid),
+                ));
+            }
 
             $order->update([
                 'customer_id' => $customer->id,
