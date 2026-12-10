@@ -12,7 +12,7 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/connexion', [LoginController::class, 'store'])->middleware('throttle:6,1');
 });
 
-Route::middleware(['auth', 'active'])->group(function (): void {
+Route::middleware(['auth', 'auth.session', 'active'])->group(function (): void {
     Route::get('/', HomeController::class)->name('home');
     Route::post('/deconnexion', [LoginController::class, 'destroy'])->name('logout');
     Route::get('/recherche', SearchController::class)->name('search');

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class AccessControlTest extends TestCase
@@ -45,6 +46,63 @@ class AccessControlTest extends TestCase
         $user = User::factory()->create(['is_active' => false]);
 
         $this->actingAs($user)->get(route('admin.dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_array_query_parameters_are_ignored_instead_of_failing(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)->get(route('search', ['q' => ['ab']]))->assertOk()->assertExactJson([]);
+        $this->actingAs($admin)->get(route('admin.products.index', ['q' => ['a']]))->assertOk();
+        $this->actingAs($admin)->get(route('admin.orders.index', ['q' => ['a']]))->assertOk();
+        $this->actingAs($admin)->get(route('admin.customers.index', ['q' => ['a'], 'type' => ['x']]))->assertOk();
+        $this->actingAs($admin)->get(route('admin.stock.batches', ['q' => ['a']]))->assertOk();
+        $this->actingAs($admin)->get(route('admin.payments.index', ['q' => ['a']]))->assertOk();
+    }
+
+    public function test_pages_cannot_be_framed_by_other_sites(): void
+    {
+        $this->get(route('login'))
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'")
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
+
+    public function test_changing_a_password_signs_out_the_other_sessions_but_keeps_the_current_one(): void
+    {
+        $user = User::factory()->manager()->create(['password' => 'ancien-mot-de-passe']);
+        $oldSessionHash = Auth::guard('web')->hashPasswordForCookie($user->password);
+
+        $this->actingAs($user)
+            ->withSession(['password_hash_web' => $oldSessionHash])
+            ->put(route('profile.password'), [
+                'current_password' => 'ancien-mot-de-passe',
+                'password' => 'nouveau-mot-de-passe',
+                'password_confirmation' => 'nouveau-mot-de-passe',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->get(route('admin.dashboard'))->assertOk();
+
+        $this->withSession(['password_hash_web' => $oldSessionHash])
+            ->get(route('admin.dashboard'))
+            ->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_a_password_reset_by_an_administrator_signs_the_user_out(): void
+    {
+        $user = User::factory()->manager()->create();
+        $oldSessionHash = Auth::guard('web')->hashPasswordForCookie($user->password);
+
+        $user->update(['password' => 'mot-de-passe-reinitialise']);
+
+        $this->actingAs($user)
+            ->withSession(['password_hash_web' => $oldSessionHash])
+            ->get(route('admin.dashboard'))
+            ->assertRedirect(route('login'));
         $this->assertGuest();
     }
 }
