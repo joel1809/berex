@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\Supplier;
+use App\Models\SupplierPayment;
 use App\Models\User;
 use App\Services\ArrivalService;
 use App\Services\OrderService;
@@ -166,6 +167,47 @@ class ArrivalTest extends TestCase
 
         $this->assertModelExists($used);
         $this->assertModelMissing($empty);
+    }
+
+    public function test_an_arrival_with_expenses_or_supplier_payments_cannot_be_deleted(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $expense = ArrivalExpense::factory()->create();
+        $payment = SupplierPayment::factory()->create(['arrival_id' => Arrival::factory()->create()->id]);
+
+        $this->actingAs($admin)->delete(route('admin.arrivals.destroy', $expense->arrival))->assertSessionHas('error');
+        $this->actingAs($admin)->delete(route('admin.arrivals.destroy', $payment->arrival_id))->assertSessionHas('error');
+
+        $this->assertModelExists($expense);
+        $this->assertSame($payment->arrival_id, $payment->refresh()->arrival_id);
+    }
+
+    public function test_the_supplier_payments_of_an_arrival_follow_its_change_of_supplier(): void
+    {
+        $arrival = Arrival::factory()->create(['supplier_id' => Supplier::factory()->create()->id, 'received_at' => today()]);
+        $payment = SupplierPayment::factory()->create(['supplier_id' => $arrival->supplier_id, 'arrival_id' => $arrival->id]);
+        $newSupplier = Supplier::factory()->create();
+
+        $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'supplier_id' => $newSupplier->id,
+            'received_at' => today()->toDateString(),
+        ])->assertRedirect(route('admin.arrivals.show', $arrival));
+
+        $this->assertSame($newSupplier->id, $payment->refresh()->supplier_id);
+    }
+
+    public function test_the_supplier_of_a_paid_arrival_cannot_be_removed(): void
+    {
+        $supplier = Supplier::factory()->create();
+        $arrival = Arrival::factory()->create(['supplier_id' => $supplier->id, 'received_at' => today()]);
+        SupplierPayment::factory()->create(['supplier_id' => $supplier->id, 'arrival_id' => $arrival->id]);
+
+        $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'supplier_id' => '',
+            'received_at' => today()->toDateString(),
+        ])->assertSessionHas('error');
+
+        $this->assertSame($supplier->id, $arrival->refresh()->supplier_id);
     }
 
     public function test_staff_record_and_remove_expenses_of_an_arrival(): void

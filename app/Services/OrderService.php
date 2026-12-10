@@ -144,14 +144,21 @@ class OrderService
         });
     }
 
+    /**
+     * Mark a validated order as delivered. The order is locked so that a cancellation made at the same
+     * moment (which puts the goods back in stock) cannot be overwritten.
+     */
     public function deliver(Order $order): void
     {
-        $this->ensureStatus($order, OrderStatus::Validated, 'Seule une commande validée peut être marquée comme livrée.');
+        DB::transaction(function () use ($order): void {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $this->ensureStatus($order, OrderStatus::Validated, 'Seule une commande validée peut être marquée comme livrée.');
 
-        $order->update([
-            'status' => OrderStatus::Delivered,
-            'delivered_at' => now(),
-        ]);
+            $order->update([
+                'status' => OrderStatus::Delivered,
+                'delivered_at' => now(),
+            ]);
+        });
     }
 
     /**
@@ -178,21 +185,28 @@ class OrderService
     }
 
     /**
+     * Collect money on an order. The order is locked while the balance is checked, so two payments
+     * entered at the same moment cannot together exceed what is due.
+     *
      * @param  array{amount: float|string, method: string, reference?: ?string, paid_at: string}  $data
      */
     public function recordPayment(Order $order, array $data, User $user): Payment
     {
-        if ($order->status === OrderStatus::Cancelled) {
-            throw new BusinessRuleException('Impossible d\'encaisser une commande annulée.');
-        }
+        return DB::transaction(function () use ($order, $data, $user): Payment {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
-        $order->loadMissing('payments');
+            if ($order->status === OrderStatus::Cancelled) {
+                throw new BusinessRuleException('Impossible d\'encaisser une commande annulée.');
+            }
 
-        if ((float) $data['amount'] > $order->balanceDue() + 0.001) {
-            throw new BusinessRuleException('Le montant dépasse le reste à payer de la commande.');
-        }
+            $order->load('payments');
 
-        return $order->payments()->create([...$data, 'recorded_by' => $user->id]);
+            if ((float) $data['amount'] > $order->balanceDue() + 0.001) {
+                throw new BusinessRuleException('Le montant dépasse le reste à payer de la commande.');
+            }
+
+            return $order->payments()->create([...$data, 'recorded_by' => $user->id]);
+        });
     }
 
     private function ensureCustomerCanOrder(Customer $customer, ?CustomerContact $contact, ?Order $existingOrder = null): void

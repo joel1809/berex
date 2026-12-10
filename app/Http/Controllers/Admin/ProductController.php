@@ -85,10 +85,10 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
-        if ($product->batches()->exists() || $product->movements()->exists()) {
+        if ($product->batches()->exists() || $product->movements()->exists() || $product->orderItems()->exists()) {
             $product->update(['is_active' => false]);
 
-            return redirect()->route('admin.products.index')->with('success', 'Ce produit a un historique de stock : il a été désactivé au lieu d\'être supprimé.');
+            return redirect()->route('admin.products.index')->with('success', 'Ce produit a un historique de stock ou figure sur des commandes : il a été désactivé au lieu d\'être supprimé.');
         }
 
         $product->delete();

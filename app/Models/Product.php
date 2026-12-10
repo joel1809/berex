@@ -62,6 +62,14 @@ class Product extends Model
         return $this->hasMany(StockMovement::class);
     }
 
+    /**
+     * @return HasMany<OrderItem, $this>
+     */
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
     public function isLowStock(): bool
     {
         return $this->stock_quantity <= $this->alert_threshold;

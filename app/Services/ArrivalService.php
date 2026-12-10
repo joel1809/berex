@@ -40,7 +40,8 @@ class ArrivalService
     }
 
     /**
-     * Update an arrival; its lots follow a change of supplier so that the supplier accounts stay right.
+     * Update an arrival; its lots and the payments made for it follow a change of supplier
+     * so that the supplier accounts stay right.
      *
      * @param  array{supplier_id?: ?int, ordered_at?: ?string, received_at: string, notes?: ?string}  $data
      */
@@ -49,21 +50,37 @@ class ArrivalService
         return DB::transaction(function () use ($arrival, $data): Arrival {
             $arrival->update($data);
 
-            if ($arrival->wasChanged('supplier_id') && $arrival->supplier_id !== null) {
-                $arrival->batches()->update(['supplier_id' => $arrival->supplier_id]);
+            if (! $arrival->wasChanged('supplier_id')) {
+                return $arrival;
             }
+
+            if ($arrival->supplier_id === null) {
+                if ($arrival->supplierPayments()->exists()) {
+                    throw new BusinessRuleException('Cet arrivage a déjà été payé à son fournisseur : choisissez un autre fournisseur au lieu de le retirer.');
+                }
+
+                return $arrival;
+            }
+
+            $arrival->batches()->update(['supplier_id' => $arrival->supplier_id]);
+            $arrival->supplierPayments()->update(['supplier_id' => $arrival->supplier_id]);
 
             return $arrival;
         });
     }
 
     /**
-     * Only an arrival with no lot recorded yet can be deleted; otherwise its history must be kept.
+     * Only an arrival with nothing recorded on it yet can be deleted; otherwise its history must be kept.
+     * Deleting it would also erase its expenses and detach its supplier payments from the treasury records.
      */
     public function delete(Arrival $arrival): void
     {
         if ($arrival->batches()->exists()) {
             throw new BusinessRuleException('Cet arrivage contient déjà des produits réceptionnés : il ne peut pas être supprimé.');
+        }
+
+        if ($arrival->expenses()->exists() || $arrival->supplierPayments()->exists()) {
+            throw new BusinessRuleException('Cet arrivage a des dépenses ou des paiements fournisseur enregistrés : il ne peut pas être supprimé.');
         }
 
         $arrival->delete();

@@ -92,7 +92,9 @@
             hint.textContent = "";
           } else if (stock !== null && qty > stock) {
             hint.className = "small text-warning";
-            hint.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>Disponible : ' + stock + " " + (option.dataset.unit || "") + " (délai possible)";
+            var icon = document.createElement("i");
+            icon.className = "bi bi-exclamation-triangle me-1";
+            hint.replaceChildren(icon, document.createTextNode("Disponible : " + stock + " " + (option.dataset.unit || "") + " (délai possible)"));
           } else {
             hint.className = "small text-secondary";
             hint.textContent = (option.dataset.unit ? "Unité : " + option.dataset.unit : "");

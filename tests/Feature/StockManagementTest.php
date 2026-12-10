@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\StockMovementType;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\User;
@@ -77,5 +78,17 @@ class StockManagementTest extends TestCase
 
         $this->assertModelExists($batch->product);
         $this->assertFalse($batch->product->refresh()->is_active);
+    }
+
+    public function test_a_product_on_an_order_is_deactivated_instead_of_deleted(): void
+    {
+        $item = OrderItem::factory()->create();
+
+        $this->actingAs(User::factory()->manager()->create())
+            ->delete(route('admin.products.destroy', $item->product))
+            ->assertRedirect(route('admin.products.index'));
+
+        $this->assertModelExists($item->product);
+        $this->assertFalse($item->product->refresh()->is_active);
     }
 }
