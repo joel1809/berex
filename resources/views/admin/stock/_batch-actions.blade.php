@@ -1,4 +1,5 @@
 <div class="d-flex justify-content-end gap-1">
+  @include('admin.stock._batch-cost', ['batch' => $batch])
   <button type="button" class="icon-btn" data-bs-toggle="modal" data-bs-target="#adjust-{{ $batch->id }}" title="Ajuster (inventaire)" aria-label="Ajuster"><i class="bi bi-sliders"></i></button>
   <button type="button" class="icon-btn text-danger" data-bs-toggle="modal" data-bs-target="#writeoff-{{ $batch->id }}" title="Retirer du stock" aria-label="Retirer du stock"><i class="bi bi-trash3"></i></button>
 </div>

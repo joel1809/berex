@@ -102,6 +102,23 @@ class StockController extends Controller
         return back()->with('success', 'Stock du lot ajusté.');
     }
 
+    /**
+     * Correct the purchase cost of a lot already received: the stock value, the arrival's cost,
+     * the supplier's balance and the margins are all computed from it, past sales included.
+     */
+    public function updateCost(Request $request, StockBatch $batch): RedirectResponse
+    {
+        $validated = $request->validate(
+            ['unit_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999']],
+            [],
+            ['unit_cost' => 'coût d\'achat unitaire'],
+        );
+
+        $batch->update(['unit_cost' => $validated['unit_cost'] ?? null]);
+
+        return back()->with('success', "Coût d'achat du lot {$batch->lot_number} mis à jour.");
+    }
+
     public function writeOff(Request $request, StockBatch $batch): RedirectResponse
     {
         $validated = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'motif']);

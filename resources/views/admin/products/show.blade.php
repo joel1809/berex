@@ -8,7 +8,7 @@
   <section class="row g-3 mb-3">
     <div class="col-6 col-xl-3"><div class="card kpi-card"><p class="kpi-label mt-0">Stock total</p><p class="kpi-value">{{ number_format($product->stock_quantity, 0, ',', ' ') }}</p><p class="kpi-meta">{{ $product->unit }} · <x-status :class="$product->stockBadgeClass()" :label="$product->stockLabel()" /></p></div></div>
     <div class="col-6 col-xl-3"><div class="card kpi-card"><p class="kpi-label mt-0">Seuil d'alerte</p><p class="kpi-value">{{ $product->alert_threshold }}</p><p class="kpi-meta">{{ $product->unit }}</p></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card"><p class="kpi-label mt-0">Prix unitaire</p><p class="kpi-value">@money($product->unit_price)</p><p class="kpi-meta">par {{ $product->unit }}</p></div></div>
+    <div class="col-6 col-xl-3"><div class="card kpi-card"><p class="kpi-label mt-0">Prix de vente</p><p class="kpi-value">@money($product->unit_price)</p><p class="kpi-meta">par {{ $product->unit }}</p></div></div>
     <div class="col-6 col-xl-3"><div class="card kpi-card"><p class="kpi-label mt-0">Lots en stock</p><p class="kpi-value">{{ $batches->count() }}</p><p class="kpi-meta">{{ $product->is_active ? 'Produit actif' : 'Produit désactivé' }}</p></div></div>
   </section>
 

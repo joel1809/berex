@@ -43,7 +43,7 @@ class ProductRequest extends FormRequest
             'reference' => 'référence',
             'name' => 'désignation',
             'unit' => 'unité',
-            'unit_price' => 'prix unitaire',
+            'unit_price' => 'prix de vente',
             'alert_threshold' => 'seuil d\'alerte',
         ];
     }

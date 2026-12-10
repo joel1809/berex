@@ -52,7 +52,7 @@
                 <td class="text-end">{{ number_format($line['sold'], 0, ',', ' ') }}</td>
                 <td class="text-end">{{ $line['lost'] !== 0 ? number_format($line['lost'], 0, ',', ' ') : '—' }}</td>
                 <td class="text-end fw-semibold">{{ number_format($batch->quantity, 0, ',', ' ') }}</td>
-                <td class="text-end">{{ $batch->unit_cost !== null ? \App\Support\Money::format($batch->unit_cost) : '—' }}</td>
+                <td class="text-end text-nowrap">{{ $batch->unit_cost !== null ? \App\Support\Money::format($batch->unit_cost) : '—' }} @include('admin.stock._batch-cost', ['batch' => $batch])</td>
                 <td class="text-end fw-semibold">@money($line['revenue'])</td>
               </tr>
             @endforeach

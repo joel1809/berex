@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\StockMovementType;
+use App\Models\Arrival;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\User;
+use App\Services\ArrivalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -56,6 +58,50 @@ class StockManagementTest extends TestCase
         $this->assertSame(27, $batch->refresh()->quantity);
         $this->assertSame(-3, $batch->product->movements()->sole()->quantity);
         $this->assertSame(27, $batch->product->refresh()->stock_quantity);
+    }
+
+    public function test_the_purchase_cost_of_a_received_lot_can_be_corrected_without_moving_stock(): void
+    {
+        $arrival = Arrival::factory()->create();
+        $batch = StockBatch::factory()->create(['arrival_id' => $arrival->id, 'quantity' => 30, 'quantity_received' => 30, 'unit_cost' => 1000]);
+
+        $this->actingAs(User::factory()->manager()->create())
+            ->put(route('admin.stock.batches.cost', $batch), ['unit_cost' => 1250])
+            ->assertSessionHas('success');
+
+        $this->assertSame('1250.00', $batch->refresh()->unit_cost);
+        $this->assertSame(30, $batch->quantity);
+        $this->assertSame(0, $batch->product->movements()->count());
+        $this->assertSame(37500.0, app(ArrivalService::class)->summary($arrival)['purchaseCost']);
+    }
+
+    public function test_a_negative_purchase_cost_is_rejected(): void
+    {
+        $batch = StockBatch::factory()->create(['unit_cost' => 1000]);
+
+        $this->actingAs(User::factory()->manager()->create())
+            ->put(route('admin.stock.batches.cost', $batch), ['unit_cost' => -5])
+            ->assertSessionHasErrors('unit_cost');
+
+        $this->assertSame('1000.00', $batch->refresh()->unit_cost);
+    }
+
+    public function test_the_sale_price_of_a_product_can_be_changed_after_it_was_saved(): void
+    {
+        $product = Product::factory()->create(['unit_price' => 2000]);
+
+        $this->actingAs(User::factory()->manager()->create())
+            ->put(route('admin.products.update', $product), [
+                'reference' => $product->reference,
+                'name' => $product->name,
+                'unit' => $product->unit,
+                'unit_price' => 2200,
+                'alert_threshold' => $product->alert_threshold,
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.products.show', $product));
+
+        $this->assertSame('2200.00', $product->refresh()->unit_price);
     }
 
     public function test_writing_off_an_expired_lot_empties_it(): void

@@ -44,7 +44,7 @@
     @else
       <div class="table-responsive">
         <table class="table data-table mb-0">
-          <thead><tr><th>Produit</th><th>Catégorie</th><th class="text-end">Prix unitaire</th><th class="text-end">Stock</th><th>Niveau</th><th>Statut</th><th class="text-end">Actions</th></tr></thead>
+          <thead><tr><th>Produit</th><th>Catégorie</th><th class="text-end">Prix de vente</th><th class="text-end">Stock</th><th>Niveau</th><th>Statut</th><th class="text-end">Actions</th></tr></thead>
           <tbody>
             @foreach ($products as $product)
               <tr>

@@ -43,6 +43,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
             Route::post('/reception', 'storeEntry')->name('entries.store');
             Route::post('/lots/{batch}/ajustement', 'adjust')->name('batches.adjust');
             Route::post('/lots/{batch}/retrait', 'writeOff')->name('batches.write-off');
+            Route::put('/lots/{batch}/cout', 'updateCost')->name('batches.cost');
         });
 
         Route::resource('arrivages', Admin\ArrivalController::class)

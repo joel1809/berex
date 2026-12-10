@@ -29,7 +29,7 @@
     <section class="card card-pad mb-3">
       <h2 class="form-section-title">Prix et stock</h2>
       <div class="row g-3">
-        <div class="col-md-4"><x-input name="unit_price" type="number" step="0.01" min="0" label="Prix unitaire ({{ config('berex.currency') }})" :value="$product->unit_price" required /></div>
+        <div class="col-md-4"><x-input name="unit_price" type="number" step="0.01" min="0" label="Prix de vente ({{ config('berex.currency') }})" :value="$product->unit_price" required /></div>
         <div class="col-md-4"><x-input name="alert_threshold" type="number" min="0" label="Seuil d'alerte" :value="$product->alert_threshold" required /></div>
         <div class="col-md-4 d-flex align-items-center"><x-switch name="is_active" label="Produit actif (visible et commandable)" :checked="$product->is_active" /></div>
       </div>
