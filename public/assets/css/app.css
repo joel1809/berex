@@ -2,6 +2,14 @@
 
 .form-section-title:not(:has(+ .form-section-desc)) { margin-bottom: 1rem; }
 
+/* Sidebar in the blue of the Berex logo (every mode except the light sidebar) */
+html:not([data-sidebar="light"]) {
+  --sidebar-bg: #008bc2;
+  --sidebar-text: rgba(255, 255, 255, 0.88);
+  --sidebar-active-bg: rgba(255, 255, 255, 0.18);
+}
+html:not([data-sidebar="light"]) .nav-badge { background: #fff; color: #008bc2; font-weight: 600; }
+
 .sidebar-brand { height: auto; min-height: var(--header-height); padding-block: 0.75rem; justify-content: center; }
 .sidebar-brand-logo { height: 100px; max-width: 100%; object-fit: contain; }
 /* White logo on dark / primary sidebars, coloured logo on the light sidebar */
