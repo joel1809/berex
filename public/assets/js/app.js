@@ -3,6 +3,7 @@
    1. Confirmation modal for sensitive actions   <form data-confirm="...">
    2. Order builder: product lines and live totals
    3. Order form: requesters (contacts) of the selected customer
+   4. Arrival builder: lots received with a new arrival
    ========================================================================== */
 (function () {
   "use strict";
@@ -174,5 +175,67 @@
       customerSelect.addEventListener("change", function () { syncBuyers(false); });
       syncBuyers(true);
     }
+
+    /* 4. Arrival builder: lots received with a new arrival ------------------ */
+    document.querySelectorAll("[data-arrival-builder]").forEach(function (builder) {
+      var body = builder.querySelector("[data-lines]");
+      var template = builder.querySelector("template[data-line-template]");
+      var currency = builder.dataset.currency || "";
+      var decimals = Number(builder.dataset.decimals || 0);
+      var nextIndex = body.querySelectorAll("tr").length;
+
+      function refreshLine(row) {
+        var select = row.querySelector("[data-product]");
+        var option = select.options[select.selectedIndex];
+        var qty = Number(row.querySelector("[data-qty]").value || 0);
+        var costValue = row.querySelector("[data-cost]").value;
+        var total = qty * Number(costValue || 0);
+
+        row.querySelector("[data-unit-hint]").textContent = option && option.value && option.dataset.unit ? "Unité : " + option.dataset.unit : "";
+        row.querySelector("[data-line-total]").textContent = costValue === "" ? "—" : formatMoney(total, currency, decimals);
+        row.dataset.total = String(total);
+      }
+
+      function refreshTotals() {
+        var total = 0;
+        body.querySelectorAll("tr").forEach(function (row) { total += Number(row.dataset.total || 0); });
+        builder.querySelectorAll("[data-arrival-total]").forEach(function (el) { el.textContent = formatMoney(total, currency, decimals); });
+        var empty = builder.querySelector("[data-lines-empty]");
+        if (empty) empty.classList.toggle("d-none", body.querySelectorAll("tr").length > 0);
+      }
+
+      function addLine() {
+        body.insertAdjacentHTML("beforeend", template.innerHTML.replace(/__INDEX__/g, String(nextIndex++)));
+        var row = body.lastElementChild;
+        refreshLine(row);
+        refreshTotals();
+        return row;
+      }
+
+      body.addEventListener("input", function (e) {
+        var row = e.target.closest("tr");
+        if (row) { refreshLine(row); refreshTotals(); }
+      });
+      body.addEventListener("change", function (e) {
+        var row = e.target.closest("tr");
+        if (row) { refreshLine(row); refreshTotals(); }
+      });
+      body.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-remove-line]");
+        if (!btn) return;
+        btn.closest("tr").remove();
+        refreshTotals();
+      });
+
+      builder.querySelectorAll("[data-add-line]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          addLine().querySelector("[data-product]").focus();
+        });
+      });
+
+      body.querySelectorAll("tr").forEach(refreshLine);
+      if (!body.querySelectorAll("tr").length) addLine();
+      refreshTotals();
+    });
   });
 })();

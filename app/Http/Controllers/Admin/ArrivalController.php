@@ -7,6 +7,7 @@ use App\Http\Requests\ArrivalExpenseRequest;
 use App\Http\Requests\ArrivalRequest;
 use App\Models\Arrival;
 use App\Models\ArrivalExpense;
+use App\Models\Product;
 use App\Models\Supplier;
 use App\Services\ArrivalService;
 use Illuminate\Http\RedirectResponse;
@@ -51,15 +52,18 @@ class ArrivalController extends Controller
         return view('admin.arrivals.form', [
             'arrival' => new Arrival(['received_at' => today()]),
             'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
+            'products' => Product::query()->orderBy('name')->get(['id', 'name', 'reference', 'unit']),
         ]);
     }
 
     public function store(ArrivalRequest $request): RedirectResponse
     {
         $arrival = $this->arrivalService->create($request->validated(), $request->user());
+        $receivedCount = count($request->validated('items') ?? []);
 
-        return redirect()->route('admin.arrivals.show', $arrival)
-            ->with('success', "{$arrival->label} créée. Ajoutez maintenant les produits reçus.");
+        return redirect()->route('admin.arrivals.show', $arrival)->with('success', $receivedCount > 0
+            ? "{$arrival->label} créée avec {$receivedCount} produit(s) reçu(s)."
+            : "{$arrival->label} créée. Ajoutez maintenant les produits reçus.");
     }
 
     public function show(Arrival $arrival): View

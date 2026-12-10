@@ -7,6 +7,7 @@ use App\Enums\StockMovementType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Arrival;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -16,10 +17,13 @@ use Illuminate\Support\Facades\DB;
 
 class ArrivalService
 {
+    public function __construct(private StockService $stockService) {}
+
     /**
-     * Open a new supplier order, numbered from 1 each year ("Commande 3 – 2027").
+     * Open a new supplier order, numbered from 1 each year ("Commande 3 – 2027"), and put the products
+     * it brought in stock: each line becomes a lot of the arrival, received on the arrival date.
      *
-     * @param  array{supplier_id?: ?int, ordered_at?: ?string, received_at: string, notes?: ?string}  $data
+     * @param  array{supplier_id?: ?int, ordered_at?: ?string, received_at: string, notes?: ?string, items?: ?array<int, array{product_id: int, lot_number: string, quantity: int, expires_at?: ?string, unit_cost?: ?float}>}  $data
      */
     public function create(array $data, ?User $user): Arrival
     {
@@ -27,7 +31,7 @@ class ArrivalService
             $year = (int) Carbon::parse($data['received_at'])->format('Y');
             $lastNumber = (int) Arrival::query()->where('year', $year)->lockForUpdate()->max('number');
 
-            return Arrival::create([
+            $arrival = Arrival::create([
                 'year' => $year,
                 'number' => $lastNumber + 1,
                 'supplier_id' => $data['supplier_id'] ?? null,
@@ -36,6 +40,20 @@ class ArrivalService
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $user?->id,
             ]);
+
+            $items = $data['items'] ?? [];
+            $products = Product::query()->findMany(array_column($items, 'product_id'))->keyBy('id');
+
+            foreach ($items as $item) {
+                $this->stockService->receive($products[$item['product_id']], [
+                    ...$item,
+                    'arrival_id' => $arrival->id,
+                    'received_at' => $data['received_at'],
+                    'reason' => "Réception {$arrival->label}",
+                ], $user);
+            }
+
+            return $arrival;
         });
     }
 

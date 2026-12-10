@@ -5,7 +5,8 @@
 
   <x-form-errors />
 
-  <form method="POST" action="{{ $editing ? route('admin.arrivals.update', $arrival) : route('admin.arrivals.store') }}">
+  <form method="POST" action="{{ $editing ? route('admin.arrivals.update', $arrival) : route('admin.arrivals.store') }}"
+    @unless ($editing) data-arrival-builder data-currency="{{ config('berex.currency') }}" data-decimals="{{ config('berex.currency_decimals') }}" @endunless>
     @csrf
     @if ($editing) @method('PUT') @endif
 
@@ -20,6 +21,13 @@
         <div class="col-12"><x-textarea name="notes" label="Remarques" :value="$arrival->notes" /></div>
       </div>
     </section>
+
+    @unless ($editing)
+      <section class="card mb-3">
+        <div class="card-pad pb-0"><h2 class="form-section-title">Produits reçus</h2></div>
+        @include('admin.arrivals._lines', ['products' => $products])
+      </section>
+    @endunless
 
     <div class="form-actions">
       <a href="{{ $editing ? route('admin.arrivals.show', $arrival) : route('admin.arrivals.index') }}" class="btn btn-outline-secondary">Annuler</a>

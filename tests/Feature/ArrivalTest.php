@@ -42,6 +42,65 @@ class ArrivalTest extends TestCase
         $this->assertSame($manager->id, $arrival->created_by);
     }
 
+    public function test_several_products_can_be_received_when_creating_an_arrival(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $supplier = Supplier::factory()->create();
+        $alcohol = Product::factory()->create();
+        $gloves = Product::factory()->create();
+
+        $response = $this->actingAs($manager)->post(route('admin.arrivals.store'), [
+            'supplier_id' => $supplier->id,
+            'received_at' => today()->toDateString(),
+            'items' => [
+                ['product_id' => $alcohol->id, 'lot_number' => 'ALC-01', 'quantity' => 40, 'expires_at' => today()->addYear()->toDateString(), 'unit_cost' => 1500],
+                ['product_id' => $gloves->id, 'lot_number' => 'GNT-07', 'quantity' => 200, 'unit_cost' => 75],
+            ],
+        ]);
+
+        $arrival = Arrival::query()->sole();
+        $response->assertRedirect(route('admin.arrivals.show', $arrival));
+        $this->assertSame(2, $arrival->batches()->count());
+        $this->assertSame(40, $alcohol->refresh()->stock_quantity);
+        $this->assertSame(200, $gloves->refresh()->stock_quantity);
+
+        $gloveLot = $gloves->batches()->sole();
+        $this->assertSame($arrival->id, $gloveLot->arrival_id);
+        $this->assertSame($supplier->id, $gloveLot->supplier_id);
+        $this->assertSame('GNT-07', $gloveLot->lot_number);
+        $this->assertSame(200, $gloveLot->quantity_received);
+        $this->assertSame(today()->toDateString(), $gloveLot->received_at->toDateString());
+    }
+
+    public function test_an_invalid_product_line_creates_neither_the_arrival_nor_any_lot(): void
+    {
+        $product = Product::factory()->create();
+
+        $this->actingAs(User::factory()->manager()->create())->post(route('admin.arrivals.store'), [
+            'received_at' => today()->toDateString(),
+            'items' => [
+                ['product_id' => $product->id, 'lot_number' => 'OK-1', 'quantity' => 10],
+                ['product_id' => $product->id, 'lot_number' => '', 'quantity' => 0],
+            ],
+        ])->assertSessionHasErrors(['items.1.lot_number', 'items.1.quantity']);
+
+        $this->assertDatabaseCount('arrivals', 0);
+        $this->assertDatabaseCount('stock_batches', 0);
+    }
+
+    public function test_updating_an_arrival_does_not_receive_products(): void
+    {
+        $arrival = Arrival::factory()->create();
+        $product = Product::factory()->create();
+
+        $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'received_at' => today()->toDateString(),
+            'items' => [['product_id' => $product->id, 'lot_number' => 'X', 'quantity' => 5]],
+        ])->assertRedirect(route('admin.arrivals.show', $arrival));
+
+        $this->assertDatabaseCount('stock_batches', 0);
+    }
+
     public function test_an_arrival_cannot_arrive_in_the_future_nor_before_being_ordered(): void
     {
         $this->actingAs(User::factory()->create())->post(route('admin.arrivals.store'), [
