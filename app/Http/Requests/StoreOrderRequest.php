@@ -26,6 +26,7 @@ class StoreOrderRequest extends FormRequest
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $currentProductIds))],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+            'items.*.arrival_id' => ['nullable', 'integer', Rule::exists('arrivals', 'id')],
             'delivery_address' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
@@ -56,6 +57,7 @@ class StoreOrderRequest extends FormRequest
             'items' => 'articles',
             'items.*.product_id' => 'produit',
             'items.*.quantity' => 'quantité',
+            'items.*.arrival_id' => 'arrivage',
             'delivery_address' => 'adresse de livraison',
         ];
     }

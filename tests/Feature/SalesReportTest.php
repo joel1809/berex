@@ -54,6 +54,19 @@ class SalesReportTest extends TestCase
         $this->actingAs($manager)->get(route('admin.dashboard'))->assertOk()->assertSee($debtorClinic->name);
     }
 
+    public function test_a_deposit_on_an_order_not_yet_validated_counts_as_collected(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        $orderService = app(OrderService::class);
+        $order = $orderService->create(Customer::factory()->create(), null, $manager, [['product_id' => $product->id, 'quantity' => 3]]);
+
+        $orderService->recordPayment($order->refresh(), ['amount' => 1000, 'method' => 'especes', 'paid_at' => today()->subDay()->toDateString()], $manager);
+
+        $this->assertSame(1000.0, app(SalesReportService::class)->collected(today()->subDay(), now()));
+        $this->assertSame(0.0, app(SalesReportService::class)->revenue(today()->subDay(), now()));
+    }
+
     public function test_the_order_list_can_show_only_unpaid_sales(): void
     {
         $manager = User::factory()->manager()->create();

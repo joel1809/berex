@@ -60,4 +60,7 @@
   <a href="{{ route('admin.users.index') }}" @class(['nav-link-item', 'active' => request()->routeIs('admin.users.*')])>
     <i class="bi bi-person-gear"></i><span class="nav-label">Personnel</span>
   </a>
+  <a href="{{ route('admin.settings.edit') }}" @class(['nav-link-item', 'active' => request()->routeIs('admin.settings.*')])>
+    <i class="bi bi-sliders"></i><span class="nav-label">Réglages</span>
+  </a>
 @endif

@@ -47,13 +47,13 @@ class SalesReportService
     }
 
     /**
-     * Money actually received over the period.
+     * Money actually received over the period, deposits on orders not yet validated included
+     * (the same amounts as in the treasury and the payments list).
      */
     public function collected(CarbonInterface $from, CarbonInterface $to): float
     {
         return (float) Payment::query()
             ->whereBetween('paid_at', [$from->toDateString(), $to->toDateString()])
-            ->whereHas('order', fn ($query) => $query->billed())
             ->sum('amount');
     }
 

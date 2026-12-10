@@ -18,6 +18,13 @@ class Product extends Model
     use HasFactory;
 
     /**
+     * Units of the products sold by the roll, which share the roll alert threshold.
+     *
+     * @var list<string>
+     */
+    public const ROLL_UNITS = ['rouleau', 'rouleaux'];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -84,6 +91,16 @@ class Product extends Model
     public function scopeLowStock(Builder $query): void
     {
         $query->whereColumn('stock_quantity', '<=', 'alert_threshold');
+    }
+
+    /**
+     * Products sold by the roll.
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeSoldByTheRoll(Builder $query): void
+    {
+        $query->whereIn('unit', self::ROLL_UNITS);
     }
 
     /**

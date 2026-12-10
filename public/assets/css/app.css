@@ -1,5 +1,7 @@
 /* Berex: small additions on top of the theme (main.css) */
 
+.form-section-title:not(:has(+ .form-section-desc)) { margin-bottom: 1rem; }
+
 .sidebar-brand { height: auto; min-height: var(--header-height); padding-block: 0.75rem; justify-content: center; }
 .sidebar-brand-logo { height: 100px; max-width: 100%; object-fit: contain; }
 /* White logo on dark / primary sidebars, coloured logo on the light sidebar */

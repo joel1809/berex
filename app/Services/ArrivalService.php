@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\OrderStatus;
 use App\Enums\StockMovementType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Arrival;
+use App\Models\Order;
 use App\Models\StockBatch;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -34,6 +36,24 @@ class ArrivalService
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $user?->id,
             ]);
+        });
+    }
+
+    /**
+     * Update an arrival; its lots follow a change of supplier so that the supplier accounts stay right.
+     *
+     * @param  array{supplier_id?: ?int, ordered_at?: ?string, received_at: string, notes?: ?string}  $data
+     */
+    public function update(Arrival $arrival, array $data): Arrival
+    {
+        return DB::transaction(function () use ($arrival, $data): Arrival {
+            $arrival->update($data);
+
+            if ($arrival->wasChanged('supplier_id') && $arrival->supplier_id !== null) {
+                $arrival->batches()->update(['supplier_id' => $arrival->supplier_id]);
+            }
+
+            return $arrival;
         });
     }
 
@@ -114,5 +134,42 @@ class ArrivalService
             'grossMargin' => $revenue - $soldCost,
             'profit' => $revenue - $purchaseCost - $expenses,
         ];
+    }
+
+    /**
+     * Customer orders served from this arrival (goods still out of its lots, net of returns),
+     * followed by pending orders with a line reserved on it. Most recent sale first.
+     *
+     * @return Collection<int, array{order: Order, quantity: int}>
+     */
+    public function customerOrders(Arrival $arrival): Collection
+    {
+        $servedQuantities = StockMovement::query()
+            ->join('stock_batches', 'stock_batches.id', '=', 'stock_movements.stock_batch_id')
+            ->where('stock_batches.arrival_id', $arrival->id)
+            ->whereNotNull('stock_movements.order_id')
+            ->whereIn('stock_movements.type', [StockMovementType::OrderExit, StockMovementType::OrderReturn])
+            ->groupBy('stock_movements.order_id')
+            ->havingRaw('-sum(stock_movements.quantity) > 0')
+            ->selectRaw('stock_movements.order_id, -sum(stock_movements.quantity) as quantity')
+            ->pluck('quantity', 'order_id');
+
+        $reservedQuantities = Order::query()
+            ->where('orders.status', OrderStatus::Pending)
+            ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+            ->where('order_items.arrival_id', $arrival->id)
+            ->groupBy('orders.id')
+            ->selectRaw('orders.id as order_id, sum(order_items.quantity) as quantity')
+            ->pluck('quantity', 'order_id');
+
+        $quantities = $servedQuantities->union($reservedQuantities);
+
+        return Order::query()
+            ->with(['customer', 'contact'])
+            ->whereKey($quantities->keys()->all())
+            ->latest('ordered_at')
+            ->latest('id')
+            ->get()
+            ->map(fn (Order $order): array => ['order' => $order, 'quantity' => (int) $quantities[$order->id]]);
     }
 }

@@ -15,6 +15,7 @@ use App\Models\Customer;
 use App\Models\CustomerContact;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\ArrivalService;
@@ -29,7 +30,7 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Demo data: staff, clinics with several requesters, individuals, a medical consumables catalogue, lots and orders.
+     * Demo data: staff, clinics with several requesters, individuals, a Sony ultrasound consumables catalogue, lots and orders.
      * Staff accounts use the password "password"; customers have no account.
      */
     public function run(StockService $stockService, OrderService $orderService, ArrivalService $arrivalService, SupplierAccountService $supplierAccountService): void
@@ -201,61 +202,74 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
+     * Catalogue limited to consumables for Sony ultrasound printers: genuine Sony references and their compatible alternatives.
+     *
      * @return list<Product>
      */
     private function seedCatalogue(): array
     {
         $catalogue = [
-            'Protection individuelle' => [
-                ['GANT-NIT-M', 'Gants d\'examen nitrile non poudrés, taille M', 'boîte de 100', 6500],
-                ['GANT-LAT-L', 'Gants d\'examen latex poudrés, taille L', 'boîte de 100', 5000],
-                ['GANT-CHIR-75', 'Gants chirurgicaux stériles, taille 7,5', 'boîte de 50 paires', 27500],
-                ['MASQ-CHIR-3P', 'Masques chirurgicaux 3 plis type IIR', 'boîte de 50', 3500],
-                ['MASQ-FFP2', 'Masques FFP2 sans valve', 'boîte de 20', 12000],
+            'Papier thermique 110 mm' => [
+                'description' => 'Rouleaux noir et blanc pour imprimantes vidéo d\'échographie Sony UP-897MD, UP-X898MD et UP-D898MD.',
+                'products' => [
+                    ['UPP-110S', 'Papier thermique Sony UPP-110S standard, 110 mm x 20 m', 'rouleau', 9500, ProductType::Sony],
+                    ['UPP-110S-COMP', 'Papier thermique compatible UPP-110S, 110 mm x 20 m', 'rouleau', 6000, ProductType::Compatible],
+                    ['UPP-110HG', 'Papier thermique Sony UPP-110HG haute brillance, 110 mm x 18 m', 'rouleau', 12500, ProductType::Sony],
+                    ['UPP-110HG-COMP', 'Papier thermique compatible UPP-110HG haute brillance, 110 mm x 18 m', 'rouleau', 8000, ProductType::Compatible],
+                    ['UPP-110HD', 'Papier thermique Sony UPP-110HD haute densité, 110 mm x 20 m', 'rouleau', 13500, ProductType::Sony],
+                    ['UPP-110HD-COMP', 'Papier thermique compatible UPP-110HD haute densité, 110 mm x 20 m', 'rouleau', 8500, ProductType::Compatible],
+                    ['UPP-110HA', 'Papier thermique Sony UPP-110HA haute qualité, 110 mm x 20 m', 'rouleau', 11000, ProductType::Sony],
+                ],
             ],
-            'Injection et prélèvement' => [
-                ['SER-5ML', 'Seringues 5 ml avec aiguille 21G', 'boîte de 100', 7500],
-                ['SER-10ML', 'Seringues 10 ml Luer-Lock', 'boîte de 100', 9500],
-                ['AIG-23G', 'Aiguilles hypodermiques 23G', 'boîte de 100', 4000],
-                ['TUBE-EDTA', 'Tubes de prélèvement EDTA 4 ml', 'boîte de 100', 14500],
+            'Papier thermique 210 mm' => [
+                'description' => 'Rouleaux grand format pour imprimantes Sony UP-970AD, UP-990AD et UP-991AD.',
+                'products' => [
+                    ['UPP-210SE', 'Papier thermique Sony UPP-210SE standard, 210 mm x 25 m', 'rouleau', 24000, ProductType::Sony],
+                    ['UPP-210SE-COMP', 'Papier thermique compatible UPP-210SE, 210 mm x 25 m', 'rouleau', 16000, ProductType::Compatible],
+                    ['UPP-210HD', 'Papier thermique Sony UPP-210HD haute densité, 210 mm x 25 m', 'rouleau', 29000, ProductType::Sony],
+                ],
             ],
-            'Pansements et compresses' => [
-                ['COMP-ST-10', 'Compresses stériles 10 x 10 cm', 'paquet de 50', 3000],
-                ['BANDE-VEL-10', 'Bandes Velpeau 10 cm x 4 m', 'carton de 20', 6000],
-                ['SPARA-5M', 'Sparadrap micro-perforé 2,5 cm x 5 m', 'boîte de 12', 4800],
-                ['PANS-ADH', 'Pansements adhésifs assortis', 'boîte de 100', 2500],
+            'Papier thermique 84 mm' => [
+                'description' => 'Rouleaux petit format pour imprimantes Sony UP-711MD et UP-D711MD.',
+                'products' => [
+                    ['UPP-84S', 'Papier thermique Sony UPP-84S standard, 84 mm x 13,5 m', 'rouleau', 7500, ProductType::Sony],
+                    ['UPP-84S-COMP', 'Papier thermique compatible UPP-84S, 84 mm x 13,5 m', 'rouleau', 4500, ProductType::Compatible],
+                    ['UPP-84HG', 'Papier thermique Sony UPP-84HG haute brillance, 84 mm', 'rouleau', 9000, ProductType::Sony],
+                ],
             ],
-            'Perfusion' => [
-                ['PERF-TUB', 'Perfuseurs à prise d\'air', 'pièce', 450],
-                ['CATH-20G', 'Cathéters IV 20G (rose)', 'boîte de 50', 18000],
-                ['SER-PHY-500', 'Sérum physiologique 0,9 % 500 ml', 'flacon', 900],
+            'Film thermique bleu' => [
+                'description' => 'Films transparents pour négatoscope, imprimantes Sony UP-971AD, UP-991AD et UP-DF500.',
+                'products' => [
+                    ['UPT-517BL', 'Film thermique bleu Sony UPT-517BL, 8 x 10 pouces', 'boîte', 145000, ProductType::Sony],
+                    ['UPT-210BL', 'Film thermique bleu Sony UPT-210BL, format A4', 'boîte', 155000, ProductType::Sony],
+                ],
             ],
-            'Hygiène et désinfection' => [
-                ['GEL-HA-500', 'Gel hydroalcoolique 500 ml', 'flacon', 2800],
-                ['ALC-70-1L', 'Alcool à 70° 1 L', 'flacon', 2200],
-            ],
-            'Imagerie médicale' => [
-                ['UPP-110S-SONY', 'Papier thermique Sony UPP-110S', 'rouleau', 9500, ProductType::Sony],
-                ['UPP-110S-COMP', 'Papier thermique compatible UPP-110S', 'rouleau', 6000, ProductType::Compatible],
+            'Kits d\'impression couleur' => [
+                'description' => 'Rubans et papier pour imprimantes couleur Sony UP-D23MD, UP-D25MD et UP-55MD.',
+                'products' => [
+                    ['UPC-21S', 'Kit d\'impression couleur Sony UPC-21S, petit format', 'carton de 320 tirages', 48000, ProductType::Sony],
+                    ['UPC-21S-COMP', 'Kit d\'impression couleur compatible UPC-21S, petit format', 'carton de 320 tirages', 32000, ProductType::Compatible],
+                    ['UPC-21L', 'Kit d\'impression couleur Sony UPC-21L, grand format', 'carton de 200 tirages', 52000, ProductType::Sony],
+                    ['UPC-21L-COMP', 'Kit d\'impression couleur compatible UPC-21L, grand format', 'carton de 200 tirages', 35000, ProductType::Compatible],
+                    ['UPC-55', 'Kit d\'impression couleur Sony UPC-55', 'carton', 58000, ProductType::Sony],
+                ],
             ],
         ];
 
         $products = [];
+        $rollAlertThreshold = Setting::rollAlertThreshold();
 
-        foreach ($catalogue as $categoryName => $items) {
-            $category = Category::create(['name' => $categoryName]);
+        foreach ($catalogue as $categoryName => $data) {
+            $category = Category::create(['name' => $categoryName, 'description' => $data['description']]);
 
-            foreach ($items as $item) {
-                [$reference, $name, $unit, $price] = $item;
-                $type = $item[4] ?? null;
-
+            foreach ($data['products'] as [$reference, $name, $unit, $price, $type]) {
                 $products[] = $category->products()->create([
                     'type' => $type,
                     'reference' => $reference,
                     'name' => $name,
                     'unit' => $unit,
                     'unit_price' => $price,
-                    'alert_threshold' => $type ? 500 : 20,
+                    'alert_threshold' => in_array($unit, Product::ROLL_UNITS, true) ? $rollAlertThreshold : 10,
                     'is_active' => true,
                 ]);
             }

@@ -43,7 +43,7 @@
 
         <section class="card mb-3">
           <div class="card-pad pb-0"><h2 class="form-section-title">Articles</h2></div>
-          @include('orders._lines', ['products' => $products, 'initialLines' => $initialLines, 'frozenPrices' => $frozenPrices])
+          @include('orders._lines', ['products' => $products, 'arrivals' => $arrivals, 'sellableStock' => $sellableStock, 'initialLines' => $initialLines, 'frozenPrices' => $frozenPrices])
         </section>
 
         <section class="card card-pad mb-3">

@@ -69,6 +69,7 @@ class ArrivalController extends Controller
         return view('admin.arrivals.show', [
             'arrival' => $arrival,
             'summary' => $this->arrivalService->summary($arrival),
+            'customerOrders' => $this->arrivalService->customerOrders($arrival),
         ]);
     }
 
@@ -82,7 +83,7 @@ class ArrivalController extends Controller
 
     public function update(ArrivalRequest $request, Arrival $arrival): RedirectResponse
     {
-        $arrival->update($request->validated());
+        $this->arrivalService->update($arrival, $request->validated());
 
         return redirect()->route('admin.arrivals.show', $arrival)->with('success', 'Arrivage mis à jour.');
     }

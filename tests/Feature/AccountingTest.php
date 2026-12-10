@@ -156,6 +156,15 @@ class AccountingTest extends TestCase
         $this->assertModelExists($payment->supplier);
     }
 
+    public function test_a_supplier_with_arrivals_cannot_be_deleted(): void
+    {
+        $arrival = Arrival::factory()->create(['supplier_id' => Supplier::factory()->create()->id]);
+
+        $this->actingAs(User::factory()->admin()->create())->delete(route('admin.suppliers.destroy', $arrival->supplier))->assertSessionHas('error');
+
+        $this->assertModelExists($arrival->supplier);
+    }
+
     public function test_administrators_record_edit_and_delete_expenses(): void
     {
         $admin = User::factory()->admin()->create();

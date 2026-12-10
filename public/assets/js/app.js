@@ -53,12 +53,33 @@
       var decimals = Number(builder.dataset.decimals || 0);
       var nextIndex = body.querySelectorAll("tr").length;
 
+      /* Only offer the arrivals that still hold the chosen product; return the chosen arrival's stock. */
+      function syncArrival(row, productId) {
+        var arrivalSelect = row.querySelector("[data-arrival]");
+        if (!arrivalSelect) return null;
+        Array.from(arrivalSelect.options).forEach(function (option) {
+          if (!option.value) return;
+          var stock = JSON.parse(option.dataset.stock || "{}");
+          var visible = !!productId && stock[productId] !== undefined;
+          option.hidden = !visible;
+          option.disabled = !visible;
+          option.textContent = option.textContent.replace(/ \(\d+ dispo\.\)$/, "") + (stock[productId] !== undefined ? " (" + stock[productId] + " dispo.)" : "");
+        });
+        var chosen = arrivalSelect.options[arrivalSelect.selectedIndex];
+        if (chosen && chosen.disabled) { arrivalSelect.value = ""; chosen = arrivalSelect.options[0]; }
+        if (!chosen || !chosen.value) return null;
+        var chosenStock = JSON.parse(chosen.dataset.stock || "{}");
+        return chosenStock[productId] !== undefined ? Number(chosenStock[productId]) : 0;
+      }
+
       function refreshLine(row) {
         var select = row.querySelector("[data-product]");
         var qtyInput = row.querySelector("[data-qty]");
         var option = select.options[select.selectedIndex];
         var price = option && option.dataset.price ? Number(option.dataset.price) : 0;
         var stock = option && option.dataset.stock !== undefined ? Number(option.dataset.stock) : null;
+        var arrivalStock = syncArrival(row, option ? option.value : "");
+        if (arrivalStock !== null) stock = arrivalStock;
         var qty = Number(qtyInput.value || 0);
         var hint = row.querySelector("[data-stock-hint]");
 

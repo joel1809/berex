@@ -54,8 +54,8 @@ class SupplierController extends Controller
 
     public function destroy(Supplier $supplier): RedirectResponse
     {
-        if ($supplier->payments()->exists()) {
-            throw new BusinessRuleException('Des paiements ont été enregistrés pour ce fournisseur : il ne peut pas être supprimé.');
+        if ($supplier->payments()->exists() || $supplier->batches()->exists() || $supplier->arrivals()->exists()) {
+            throw new BusinessRuleException('Ce fournisseur a des arrivages, des lots ou des paiements enregistrés : il ne peut pas être supprimé.');
         }
 
         $supplier->delete();

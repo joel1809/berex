@@ -21,7 +21,7 @@ class CustomerController extends Controller
         return view('admin.customers.index', [
             'customers' => Customer::query()
                 ->withCount(['contacts', 'orders'])
-                ->withSum('orders', 'total_amount')
+                ->withSum(['orders' => fn ($query) => $query->where('status', '!=', OrderStatus::Cancelled)], 'total_amount')
                 ->search($request->query('q'))
                 ->when($request->query('type'), fn ($query, $type) => $query->where('type', $type))
                 ->orderBy('name')

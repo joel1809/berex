@@ -4,16 +4,21 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\StockMovementType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreOrderRequest;
+use App\Models\Arrival;
 use App\Models\Customer;
 use App\Models\CustomerContact;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\StockBatch;
+use App\Models\StockMovement;
 use App\Services\OrderService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -49,6 +54,8 @@ class OrderController extends Controller
             'order' => new Order(['ordered_at' => today()]),
             'customers' => $this->orderableCustomers(),
             'products' => Product::query()->active()->orderBy('name')->get(),
+            'arrivals' => $this->arrivalChoices(),
+            'sellableStock' => $this->sellableStock(),
             'selectedCustomerId' => $request->integer('customer') ?: null,
             'initialLines' => [],
             'frozenPrices' => [],
@@ -70,8 +77,10 @@ class OrderController extends Controller
             'order' => $order,
             'customers' => $this->orderableCustomers($order->customer_id),
             'products' => Product::query()->where(fn ($query) => $query->active()->orWhereIn('id', $orderedProductIds))->orderBy('name')->get(),
+            'arrivals' => $this->arrivalChoices($order),
+            'sellableStock' => $this->sellableStock($order),
             'selectedCustomerId' => $order->customer_id,
-            'initialLines' => $order->items->map(fn ($item): array => ['product_id' => $item->product_id, 'quantity' => $item->quantity])->all(),
+            'initialLines' => $order->items->map(fn ($item): array => ['product_id' => $item->product_id, 'quantity' => $item->quantity, 'arrival_id' => $item->arrival_id])->all(),
             'frozenPrices' => $order->items->pluck('unit_price', 'product_id')->all(),
         ]);
     }
@@ -113,6 +122,70 @@ class OrderController extends Controller
             ->get();
     }
 
+    /**
+     * Quantity each product can still supply to the order: its stock in lots that are not expired,
+     * plus what the order being corrected already took (put back on correction).
+     *
+     * @return array<int, int> keyed by product id
+     */
+    private function sellableStock(?Order $correctedOrder = null): array
+    {
+        $available = StockBatch::query()
+            ->sellable()
+            ->groupBy('product_id')
+            ->selectRaw('product_id, sum(quantity) as quantity')
+            ->pluck('quantity', 'product_id');
+
+        $takenByOrder = $correctedOrder === null ? collect() : $correctedOrder->stockMovements()
+            ->whereIn('type', [StockMovementType::OrderExit, StockMovementType::OrderReturn])
+            ->groupBy('product_id')
+            ->selectRaw('product_id, -sum(quantity) as quantity')
+            ->pluck('quantity', 'product_id');
+
+        return $available->keys()->merge($takenByOrder->keys())->unique()
+            ->mapWithKeys(fn ($productId): array => [(int) $productId => max(0, (int) ($available[$productId] ?? 0) + (int) ($takenByOrder[$productId] ?? 0))])
+            ->all();
+    }
+
+    /**
+     * Arrivals a line can be served from, each with the quantity it can still supply by product id:
+     * its sellable stock, plus what the order being corrected already took from it (put back on correction).
+     *
+     * @return SupportCollection<int, array{arrival: Arrival, stock: array<int, int>}>
+     */
+    private function arrivalChoices(?Order $correctedOrder = null): SupportCollection
+    {
+        $available = StockBatch::query()
+            ->sellable()
+            ->whereNotNull('arrival_id')
+            ->groupBy('arrival_id', 'product_id')
+            ->selectRaw('arrival_id, product_id, sum(quantity) as quantity')
+            ->get();
+
+        $takenByOrder = $correctedOrder === null ? collect() : StockMovement::query()
+            ->join('stock_batches', 'stock_batches.id', '=', 'stock_movements.stock_batch_id')
+            ->where('stock_movements.order_id', $correctedOrder->id)
+            ->whereNotNull('stock_batches.arrival_id')
+            ->whereIn('stock_movements.type', [StockMovementType::OrderExit, StockMovementType::OrderReturn])
+            ->groupBy('stock_batches.arrival_id', 'stock_movements.product_id')
+            ->selectRaw('stock_batches.arrival_id, stock_movements.product_id, -sum(stock_movements.quantity) as quantity')
+            ->get();
+
+        $keptLines = $correctedOrder?->items->whereNotNull('arrival_id')
+            ->map(fn ($item) => (object) ['arrival_id' => $item->arrival_id, 'product_id' => $item->product_id, 'quantity' => 0]) ?? collect();
+
+        $stockByArrival = $available->toBase()->concat($takenByOrder)->concat($keptLines)
+            ->groupBy('arrival_id')
+            ->map(fn ($rows): array => $rows->groupBy('product_id')->map(fn ($productRows): int => max(0, (int) $productRows->sum('quantity')))->all());
+
+        return Arrival::query()
+            ->whereKey($stockByArrival->keys()->all())
+            ->orderBy('year')
+            ->orderBy('number')
+            ->get()
+            ->map(fn (Arrival $arrival): array => ['arrival' => $arrival, 'stock' => $stockByArrival->get($arrival->id, [])]);
+    }
+
     public function store(StoreOrderRequest $request): RedirectResponse
     {
         $data = $request->validated();
@@ -126,7 +199,7 @@ class OrderController extends Controller
 
     public function show(Order $order): View
     {
-        $order->load(['customer', 'contact', 'createdBy', 'validatedBy', 'items.product', 'payments.recordedBy', 'stockMovements.batch.arrival'])
+        $order->load(['customer', 'contact', 'createdBy', 'validatedBy', 'items.product', 'items.arrival', 'payments.recordedBy', 'stockMovements.batch.arrival'])
             ->loadSum('payments', 'amount');
 
         return view('admin.orders.show', [

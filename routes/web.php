@@ -83,6 +83,9 @@ Route::middleware(['auth', 'active'])->group(function (): void {
             Route::get('resultat', Admin\IncomeStatementController::class)->name('income-statement');
         });
 
+        Route::get('reglages', [Admin\SettingController::class, 'edit'])->name('settings.edit')->middleware('role:admin');
+        Route::put('reglages', [Admin\SettingController::class, 'update'])->name('settings.update')->middleware('role:admin');
+
         Route::resource('utilisateurs', Admin\UserController::class)
             ->except('show')->parameters(['utilisateurs' => 'user'])->names('users')
             ->middleware('role:admin');

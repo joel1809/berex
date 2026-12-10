@@ -71,6 +71,32 @@ class ArrivalTest extends TestCase
         $this->assertSame(30, $product->refresh()->stock_quantity);
     }
 
+    public function test_a_lot_of_an_arrival_keeps_the_arrival_supplier_and_follows_its_change(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $arrival = Arrival::factory()->create(['supplier_id' => Supplier::factory()->create()->id, 'received_at' => today()]);
+        $product = Product::factory()->create();
+
+        $this->actingAs($manager)->post(route('admin.stock.entries.store'), [
+            'arrival_id' => $arrival->id,
+            'supplier_id' => Supplier::factory()->create()->id,
+            'product_id' => $product->id,
+            'lot_number' => 'LOT-SUP',
+            'quantity' => 5,
+            'received_at' => today()->toDateString(),
+        ]);
+        $batch = $product->batches()->sole();
+        $this->assertSame($arrival->supplier_id, $batch->supplier_id);
+
+        $newSupplier = Supplier::factory()->create();
+        $this->put(route('admin.arrivals.update', $arrival), [
+            'supplier_id' => $newSupplier->id,
+            'received_at' => today()->toDateString(),
+        ])->assertRedirect(route('admin.arrivals.show', $arrival));
+
+        $this->assertSame($newSupplier->id, $batch->refresh()->supplier_id);
+    }
+
     public function test_an_arrival_is_archived_when_sold_out_and_reopened_when_the_sale_is_cancelled(): void
     {
         $manager = User::factory()->manager()->create();

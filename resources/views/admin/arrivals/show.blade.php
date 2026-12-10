@@ -73,6 +73,34 @@
     @endif
   </section>
 
+  <section class="card mb-3">
+    <div class="card-pad pb-0"><div class="card-title-row"><h2>Clients servis</h2><span class="cell-sub">{{ $customerOrders->count() }} commande(s)</span></div></div>
+    @if ($customerOrders->isEmpty())
+      <x-empty icon="bi-people" title="Aucun client servi depuis cet arrivage" />
+    @else
+      <div class="table-responsive">
+        <table class="table data-table mb-0">
+          <thead><tr><th>Commande</th><th>Client</th><th>Date</th><th class="text-end">Quantité</th><th>Statut</th></tr></thead>
+          <tbody>
+            @foreach ($customerOrders as $customerOrder)
+              @php($order = $customerOrder['order'])
+              <tr>
+                <td><a href="{{ route('admin.orders.show', $order) }}" class="cell-main">{{ $order->reference }}</a></td>
+                <td>
+                  <a href="{{ route('admin.customers.show', $order->customer) }}" class="cell-main d-block">{{ $order->customer->name }}</a>
+                  @if ($order->contact)<div class="cell-sub">{{ $order->contact->name }}</div>@endif
+                </td>
+                <td>{{ $order->ordered_at->format('d/m/Y') }}</td>
+                <td class="text-end">{{ number_format($customerOrder['quantity'], 0, ',', ' ') }}</td>
+                <td><x-status :class="$order->status->badgeClass()" :label="$order->status === \App\Enums\OrderStatus::Pending ? 'Réservée' : $order->status->label()" /></td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    @endif
+  </section>
+
   <div class="row g-3">
     <div class="col-xl-8">
       <section class="card">

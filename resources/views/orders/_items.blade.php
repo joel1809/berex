@@ -8,6 +8,9 @@
           <td>
             <div class="cell-main">{{ $item->product->name }}</div>
             <div class="cell-sub">{{ $item->product->reference }}</div>
+            @if ($item->arrival)
+              <div class="cell-sub"><i class="bi bi-box-seam me-1"></i>Arrivage choisi : <a href="{{ route('admin.arrivals.show', $item->arrival) }}">{{ $item->arrival->label }}</a></div>
+            @endif
             @if (! empty($lotsByProduct[$item->product_id]))
               <div class="cell-sub"><i class="bi bi-truck me-1"></i>Provenance : {{ $lotsByProduct[$item->product_id] }}</div>
             @endif

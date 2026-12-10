@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['order_id', 'product_id', 'quantity', 'unit_price', 'line_total'])]
+#[Fillable(['order_id', 'product_id', 'arrival_id', 'quantity', 'unit_price', 'line_total'])]
 class OrderItem extends Model
 {
     /** @use HasFactory<OrderItemFactory> */
@@ -40,5 +40,15 @@ class OrderItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * The supplier arrival the goods of this line must be taken from; null means earliest expiry first.
+     *
+     * @return BelongsTo<Arrival, $this>
+     */
+    public function arrival(): BelongsTo
+    {
+        return $this->belongsTo(Arrival::class);
     }
 }

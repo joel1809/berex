@@ -46,6 +46,30 @@ class StockAlertTest extends TestCase
         Notification::assertSentTimes(StockAlertNotification::class, 1);
     }
 
+    public function test_the_alert_threshold_of_a_roll_product_can_be_changed_and_the_alert_follows_it(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create(['unit' => 'rouleau', 'alert_threshold' => 500]);
+        app(StockService::class)->receive($product, ['lot_number' => fake()->unique()->bothify('LOT-####'), 'quantity' => 600], null);
+
+        $this->actingAs($manager)->put(route('admin.products.update', $product), [
+            'reference' => $product->reference,
+            'name' => $product->name,
+            'unit' => 'rouleau',
+            'unit_price' => $product->unit_price,
+            'alert_threshold' => 300,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.products.show', $product));
+        $this->assertSame(300, $product->refresh()->alert_threshold);
+        Notification::fake();
+
+        $this->validateSaleOf($product, 150, $manager);
+        Notification::assertNothingSent();
+
+        $this->validateSaleOf($product, 200, $manager);
+        Notification::assertSentTo($manager, StockAlertNotification::class, fn (StockAlertNotification $alert): bool => $alert->level === StockAlertNotification::LOW_STOCK);
+    }
+
     public function test_no_new_alert_while_the_stock_stays_under_the_threshold(): void
     {
         $manager = User::factory()->manager()->create();

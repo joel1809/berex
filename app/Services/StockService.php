@@ -17,7 +17,8 @@ class StockService
     public function __construct(private StockAlertService $stockAlerts) {}
 
     /**
-     * Record the reception of a new lot.
+     * Record the reception of a new lot. A lot of an arrival always takes the arrival's supplier,
+     * so that the supplier's account matches the arrival it is paid for.
      *
      * @param  array{lot_number: string, quantity: int, expires_at?: ?string, arrival_id?: ?int, supplier_id?: ?int, unit_cost?: ?float, received_at?: ?string, reason?: ?string}  $data
      */
@@ -28,7 +29,7 @@ class StockService
 
             $batch = $product->batches()->create([
                 'arrival_id' => $arrival?->id,
-                'supplier_id' => $data['supplier_id'] ?? $arrival?->supplier_id,
+                'supplier_id' => $arrival?->supplier_id ?? $data['supplier_id'] ?? null,
                 'lot_number' => $data['lot_number'],
                 'expires_at' => $data['expires_at'] ?? null,
                 'quantity_received' => $data['quantity'],
@@ -81,17 +82,19 @@ class StockService
 
     /**
      * Take the ordered quantities out of stock, earliest expiry first.
+     * A line tied to an arrival only takes from that arrival's lots.
      * Must run inside the caller's transaction.
      */
     public function consumeForOrder(Order $order, ?User $user): void
     {
-        $order->loadMissing('items.product');
+        $order->loadMissing(['items.product', 'items.arrival']);
 
         foreach ($order->items as $item) {
             $remaining = $item->quantity;
 
             $batches = StockBatch::query()
                 ->where('product_id', $item->product_id)
+                ->when($item->arrival_id, fn ($query, $arrivalId) => $query->where('arrival_id', $arrivalId))
                 ->sellable()
                 ->fefo()
                 ->lockForUpdate()
@@ -99,8 +102,9 @@ class StockService
 
             if ($batches->sum('quantity') < $remaining) {
                 throw new BusinessRuleException(sprintf(
-                    'Stock insuffisant pour « %s » : %d demandé(s), %d disponible(s) non périmé(s).',
+                    'Stock insuffisant pour « %s »%s : %d demandé(s), %d disponible(s) non périmé(s).',
                     $item->product->name,
+                    $item->arrival ? ' dans '.$item->arrival->label : '',
                     $remaining,
                     $batches->sum('quantity'),
                 ));
