@@ -22,7 +22,7 @@
       <div class="row g-3">
         <div class="col-md-8">
           <x-select name="product_id" label="Produit" :value="$selectedProductId" required placeholder="Choisir un produit..."
-            :options="$products->mapWithKeys(fn ($product) => [$product->id => $product->name.' — '.$product->reference.' ('.$product->unit.')'])" />
+            :options="$products->mapWithKeys(fn ($product) => [$product->id => $product->name.' ('.$product->unit.')'])" />
         </div>
         <div class="col-md-4">
           <x-select name="supplier_id" label="Fournisseur" :value="$selectedArrival?->supplier_id" :options="$suppliers->pluck('name', 'id')" placeholder="Non précisé (celui de l'arrivage)" />

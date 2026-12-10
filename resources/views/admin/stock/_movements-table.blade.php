@@ -10,7 +10,7 @@
           <tr>
             <td><div>{{ $movement->created_at->format('d/m/Y') }}</div><div class="cell-sub">{{ $movement->created_at->format('H:i') }}</div></td>
             @if ($showProduct)
-              <td><a href="{{ route('admin.products.show', $movement->product) }}" class="cell-main d-block">{{ $movement->product->name }}</a><div class="cell-sub">{{ $movement->product->reference }}</div></td>
+              <td><a href="{{ route('admin.products.show', $movement->product) }}" class="cell-main d-block">{{ $movement->product->name }}</a></td>
             @endif
             <td><x-status :class="$movement->type->badgeClass()" :label="$movement->type->label()" /></td>
             <td>{{ $movement->batch?->lot_number ?? '—' }}@if ($movement->batch?->arrival)<div class="cell-sub"><a href="{{ route('admin.arrivals.show', $movement->batch->arrival) }}">{{ $movement->batch->arrival->label }}</a></div>@endif</td>

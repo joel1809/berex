@@ -29,7 +29,7 @@
           <tbody>
             @foreach ($batches as $batch)
               <tr>
-                <td><a href="{{ route('admin.products.show', $batch->product) }}" class="cell-main d-block">{{ $batch->product->name }}</a><div class="cell-sub">{{ $batch->product->reference }}</div></td>
+                <td><a href="{{ route('admin.products.show', $batch->product) }}" class="cell-main d-block">{{ $batch->product->name }}</a></td>
                 <td class="cell-main">{{ $batch->lot_number }}<div class="cell-sub fw-normal">Reçu le {{ $batch->received_at->format('d/m/Y') }}</div>@if ($batch->arrival)<div class="cell-sub fw-normal"><a href="{{ route('admin.arrivals.show', $batch->arrival) }}"><i class="bi bi-truck me-1"></i>{{ $batch->arrival->label }}</a></div>@endif</td>
                 <td>{{ $batch->supplier?->name ?? '—' }}</td>
                 <td>

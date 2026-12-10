@@ -84,7 +84,7 @@
         var qty = Number(qtyInput.value || 0);
         var hint = row.querySelector("[data-stock-hint]");
 
-        row.querySelector("[data-line-price]").textContent = option && option.value ? formatMoney(price, currency, decimals) : "—";
+        row.querySelector("[data-line-price]").textContent = option && option.value ? "× " + formatMoney(price, currency, decimals) : "";
         row.querySelector("[data-line-total]").textContent = formatMoney(price * qty, currency, decimals);
         row.dataset.total = String(price * qty);
 

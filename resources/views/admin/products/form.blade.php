@@ -1,6 +1,6 @@
 @php($editing = $product->exists)
 <x-layouts.app :title="$editing ? 'Modifier '.$product->name : 'Nouveau produit'">
-  <x-page-head :title="$editing ? 'Modifier le produit' : 'Nouveau produit'" :subtitle="$editing ? $product->reference.' · '.$product->name : null"
+  <x-page-head :title="$editing ? 'Modifier le produit' : 'Nouveau produit'" :subtitle="$editing ? $product->name : null"
     :breadcrumbs="['Produits' => route('admin.products.index'), $editing ? 'Modifier' : 'Nouveau']" />
 
   <x-form-errors />
@@ -31,7 +31,7 @@
       <div class="row g-3">
         <div class="col-md-4"><x-input name="unit_price" type="number" step="0.01" min="0" label="Prix de vente ({{ config('berex.currency') }})" :value="$product->unit_price" required /></div>
         <div class="col-md-4"><x-input name="alert_threshold" type="number" min="0" label="Seuil d'alerte" :value="$product->alert_threshold" required /></div>
-        <div class="col-md-4 d-flex align-items-center"><x-switch name="is_active" label="Produit actif (visible et commandable)" :checked="$product->is_active" /></div>
+        <div class="col-md-4 d-flex align-items-end pb-2"><x-switch name="is_active" label="Produit actif (visible et commandable)" :checked="$product->is_active" /></div>
       </div>
     </section>
 

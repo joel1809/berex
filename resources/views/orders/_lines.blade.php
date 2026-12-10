@@ -22,14 +22,13 @@
         $html = '<option value="">Choisir un produit...</option>';
         foreach ($products as $product) {
             $html .= sprintf(
-                '<option value="%d" data-price="%s" data-stock="%d" data-unit="%s"%s>%s — %s</option>',
+                '<option value="%d" data-price="%s" data-stock="%d" data-unit="%s"%s>%s</option>',
                 $product->id,
                 e($frozenPrices[$product->id] ?? $product->unit_price),
                 $sellableStock === null ? $product->stock_quantity : ($sellableStock[$product->id] ?? 0),
                 e($product->unit),
                 (string) $selected === (string) $product->id ? ' selected' : '',
                 e($product->name),
-                e($product->reference),
             );
         }
 
@@ -38,20 +37,20 @@
 @endphp
 <div class="table-responsive">
   <table class="table data-table order-lines mb-0">
-    <thead><tr><th style="min-width: 280px">Produit</th><th style="min-width: 200px">Arrivage</th><th style="width: 130px">Quantité</th><th class="text-end">Prix unitaire</th><th class="text-end">Total</th><th></th></tr></thead>
+    <thead><tr><th>Produit et arrivage</th><th style="width: 7rem">Quantité</th><th class="text-end">Total</th><th style="width: 1%"></th></tr></thead>
     <tbody data-lines>
       @foreach ($oldLines as $index => $line)
         <tr>
           <td>
-            <select name="items[{{ $index }}][product_id]" @class(['form-select', 'is-invalid' => $errors->has("items.$index.product_id")]) data-product required aria-label="Produit">{!! $productOptions($line['product_id'] ?? null) !!}</select>
-            <div data-stock-hint class="small text-secondary"></div>
-          </td>
-          <td>
-            <select name="items[{{ $index }}][arrival_id]" @class(['form-select', 'is-invalid' => $errors->has("items.$index.arrival_id")]) data-arrival aria-label="Arrivage">{!! $arrivalOptions($line['arrival_id'] ?? null) !!}</select>
+            <select name="items[{{ $index }}][product_id]" @class(['form-select', 'line-field', 'is-invalid' => $errors->has("items.$index.product_id")]) data-product required aria-label="Produit">{!! $productOptions($line['product_id'] ?? null) !!}</select>
+            <div class="input-group line-field" title="Arrivage d'où servir la ligne">
+              <span class="input-group-text"><i class="bi bi-truck"></i></span>
+              <select name="items[{{ $index }}][arrival_id]" @class(['form-select', 'is-invalid' => $errors->has("items.$index.arrival_id")]) data-arrival aria-label="Arrivage">{!! $arrivalOptions($line['arrival_id'] ?? null) !!}</select>
+            </div>
+            <div data-stock-hint class="small text-secondary line-hint"></div>
           </td>
           <td><input type="number" name="items[{{ $index }}][quantity]" value="{{ $line['quantity'] ?? 1 }}" min="1" @class(['form-control', 'is-invalid' => $errors->has("items.$index.quantity")]) data-qty required aria-label="Quantité"></td>
-          <td class="text-end" data-line-price>—</td>
-          <td class="text-end fw-semibold line-total" data-line-total>—</td>
+          <td class="text-end line-text line-total"><div class="fw-semibold" data-line-total>—</div><div class="cell-sub" data-line-price>—</div></td>
           <td class="text-end"><button type="button" class="icon-btn text-danger" data-remove-line aria-label="Retirer la ligne"><i class="bi bi-x-lg"></i></button></td>
         </tr>
       @endforeach
@@ -66,13 +65,15 @@
 <template data-line-template>
   <tr>
     <td>
-      <select name="items[__INDEX__][product_id]" class="form-select" data-product required aria-label="Produit">{!! $productOptions() !!}</select>
-      <div data-stock-hint class="small text-secondary"></div>
+      <select name="items[__INDEX__][product_id]" class="form-select line-field" data-product required aria-label="Produit">{!! $productOptions() !!}</select>
+      <div class="input-group line-field" title="Arrivage d'où servir la ligne">
+        <span class="input-group-text"><i class="bi bi-truck"></i></span>
+        <select name="items[__INDEX__][arrival_id]" class="form-select" data-arrival aria-label="Arrivage">{!! $arrivalOptions() !!}</select>
+      </div>
+      <div data-stock-hint class="small text-secondary line-hint"></div>
     </td>
-    <td><select name="items[__INDEX__][arrival_id]" class="form-select" data-arrival aria-label="Arrivage">{!! $arrivalOptions() !!}</select></td>
     <td><input type="number" name="items[__INDEX__][quantity]" value="1" min="1" class="form-control" data-qty required aria-label="Quantité"></td>
-    <td class="text-end" data-line-price>—</td>
-    <td class="text-end fw-semibold line-total" data-line-total>—</td>
+    <td class="text-end line-text line-total"><div class="fw-semibold" data-line-total>—</div><div class="cell-sub" data-line-price>—</div></td>
     <td class="text-end"><button type="button" class="icon-btn text-danger" data-remove-line aria-label="Retirer la ligne"><i class="bi bi-x-lg"></i></button></td>
   </tr>
 </template>

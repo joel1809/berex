@@ -1,5 +1,5 @@
 <x-layouts.app :title="$product->name">
-  <x-page-head :title="$product->name" :subtitle="$product->reference.' · '.($product->type?->label() ?? 'Type non précisé').' · '.($product->category?->name ?? 'Sans catégorie')" :breadcrumbs="['Produits' => route('admin.products.index'), $product->reference]">
+  <x-page-head :title="$product->name" :subtitle="($product->type?->label() ?? 'Type non précisé').' · '.($product->category?->name ?? 'Sans catégorie')" :breadcrumbs="['Produits' => route('admin.products.index'), $product->name]">
     <a href="{{ route('admin.products.edit', $product) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil-square me-1"></i>Modifier</a>
     <a href="{{ route('admin.stock.entries.create', ['product' => $product->id]) }}" class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-in-down me-1"></i>Réception</a>
   </x-page-head>
