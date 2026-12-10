@@ -22,11 +22,12 @@
         $html = '<option value="">Choisir un produit...</option>';
         foreach ($products as $product) {
             $html .= sprintf(
-                '<option value="%d" data-price="%s" data-stock="%d" data-unit="%s"%s>%s</option>',
+                '<option value="%d" data-price="%s" data-stock="%d" data-unit="%s" data-unit-plural="%s"%s>%s</option>',
                 $product->id,
                 e($frozenPrices[$product->id] ?? $product->unit_price),
                 $sellableStock === null ? $product->stock_quantity : ($sellableStock[$product->id] ?? 0),
                 e($product->unit),
+                e($product->unitFor(2)),
                 (string) $selected === (string) $product->id ? ' selected' : '',
                 e($product->name),
             );

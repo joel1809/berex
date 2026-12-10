@@ -86,7 +86,7 @@ class StockController extends Controller
         $product = Product::findOrFail($data['product_id']);
 
         $batch = $this->stockService->receive($product, $data, $request->user());
-        $message = "Réception enregistrée : {$data['quantity']} {$product->unit} (lot {$data['lot_number']}).";
+        $message = "Réception enregistrée : {$product->quantityLabel((int) $data['quantity'])} (lot {$data['lot_number']}).";
 
         if ($batch->arrival_id !== null) {
             return redirect()->route('admin.arrivals.show', $batch->arrival_id)->with('success', $message);

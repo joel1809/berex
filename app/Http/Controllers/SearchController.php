@@ -28,7 +28,7 @@ class SearchController extends Controller
             ->map(fn (Product $product): array => [
                 'type' => 'Produit',
                 'title' => $product->name,
-                'sub' => $product->reference.' · '.$product->stock_quantity.' '.$product->unit,
+                'sub' => $product->reference.' · '.$product->quantityLabel($product->stock_quantity),
                 'icon' => 'bi-capsule',
                 'url' => route('admin.products.show', $product),
             ]);

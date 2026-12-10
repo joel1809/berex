@@ -70,6 +70,39 @@ class Product extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    /**
+     * The sale unit agreed with a quantity: "flacon" for 1, "flacons" for 8.
+     *
+     * Only the first word is put in the plural ("boîte de 10" becomes "boîtes de 10"), and
+     * abbreviations such as "L", "kg" or "ml" never change.
+     */
+    public function unitFor(int|float $quantity): string
+    {
+        $unit = (string) $this->unit;
+
+        if (abs($quantity) < 2) {
+            return $unit;
+        }
+
+        [$firstWord, $rest] = array_pad(explode(' ', $unit, 2), 2, null);
+
+        if (! preg_match('/^\p{Ll}{3,}$/u', $firstWord) || preg_match('/[sxz]$/u', $firstWord)) {
+            return $unit;
+        }
+
+        $plural = preg_match('/(eau|au|eu)$/u', $firstWord) ? $firstWord.'x' : $firstWord.'s';
+
+        return $rest === null ? $plural : $plural.' '.$rest;
+    }
+
+    /**
+     * A quantity followed by its agreed unit, such as "8 flacons".
+     */
+    public function quantityLabel(int|float $quantity): string
+    {
+        return number_format($quantity, 0, ',', ' ').' '.$this->unitFor($quantity);
+    }
+
     public function isLowStock(): bool
     {
         return $this->stock_quantity <= $this->alert_threshold;

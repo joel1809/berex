@@ -92,12 +92,16 @@
           if (!option || !option.value) {
             hint.textContent = "";
           } else if (stock !== null && qty > stock) {
-            hint.className = "small text-warning";
+            hint.className = "small text-warning-emphasis line-hint";
             var icon = document.createElement("i");
             icon.className = "bi bi-exclamation-triangle me-1";
-            hint.replaceChildren(icon, document.createTextNode("Disponible : " + stock + " " + (option.dataset.unit || "") + " (délai possible)"));
+            var unit = stock > 1 ? (option.dataset.unitPlural || option.dataset.unit || "") : (option.dataset.unit || "");
+            var message = stock > 0
+              ? "Seulement " + stock + " " + unit + " en stock : " + (qty - stock) + " avec délai"
+              : "Rupture de stock : livraison avec délai";
+            hint.replaceChildren(icon, document.createTextNode(message));
           } else {
-            hint.className = "small text-secondary";
+            hint.className = "small text-secondary line-hint";
             hint.textContent = (option.dataset.unit ? "Unité : " + option.dataset.unit : "");
           }
         }

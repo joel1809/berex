@@ -14,7 +14,7 @@
               <div class="cell-sub"><i class="bi bi-truck me-1"></i>Provenance : {{ $lotsByProduct[$item->product_id] }}</div>
             @endif
           </td>
-          <td class="text-end">{{ $item->quantity }} {{ $item->product->unit }}</td>
+          <td class="text-end">{{ $item->product->quantityLabel($item->quantity) }}</td>
           <td class="text-end">@money($item->unit_price)</td>
           <td class="text-end fw-semibold">@money($item->line_total)</td>
         </tr>

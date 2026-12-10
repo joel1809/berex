@@ -103,7 +103,7 @@
                 @foreach ($lowStockProducts as $product)
                   <tr>
                     <td><a href="{{ route('admin.products.show', $product) }}" class="cell-main d-block">{{ $product->name }}</a></td>
-                    <td class="text-end"><x-status :class="$product->stockBadgeClass()" :label="$product->stock_quantity.' '.$product->unit" /></td>
+                    <td class="text-end"><x-status :class="$product->stockBadgeClass()" :label="$product->quantityLabel($product->stock_quantity)" /></td>
                     <td class="text-end">{{ $product->alert_threshold }}</td>
                     <td class="text-end"><a href="{{ route('admin.stock.entries.create', ['product' => $product->id]) }}" class="icon-btn" title="Réapprovisionner" aria-label="Réapprovisionner"><i class="bi bi-box-arrow-in-down"></i></a></td>
                   </tr>

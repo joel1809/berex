@@ -89,7 +89,7 @@ class StockAlertTest extends TestCase
 
         $mail = (new StockAlertNotification($product, StockAlertNotification::LOW_STOCK))->toMail(User::factory()->make(['name' => 'Isaac']));
 
-        $this->assertSame('Stock faible : Papier Sony UPP-110S (480 rouleau)', $mail->subject);
+        $this->assertSame('Stock faible : Papier Sony UPP-110S (480 rouleaux)', $mail->subject);
         $this->assertSame('Bonjour Isaac,', $mail->greeting);
     }
 

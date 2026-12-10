@@ -51,7 +51,7 @@
       <thead><tr><th>Désignation</th><th class="text-center">Qté</th><th class="text-end">Prix unitaire</th><th class="text-end">Total</th></tr></thead>
       <tbody>
         @foreach ($order->items as $item)
-          <tr><td>{{ $item->product->name }}</td><td class="text-center">{{ $item->quantity }} {{ $item->product->unit }}</td><td class="text-end">@money($item->unit_price)</td><td class="text-end">@money($item->line_total)</td></tr>
+          <tr><td>{{ $item->product->name }}</td><td class="text-center">{{ $item->product->quantityLabel($item->quantity) }}</td><td class="text-end">@money($item->unit_price)</td><td class="text-end">@money($item->line_total)</td></tr>
         @endforeach
       </tbody>
     </table>

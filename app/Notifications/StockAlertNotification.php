@@ -31,7 +31,7 @@ class StockAlertNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $company = config('berex.company.name');
-        $quantity = number_format($this->product->stock_quantity, 0, ',', ' ');
+        $quantity = $this->product->quantityLabel($this->product->stock_quantity);
 
         $message = (new MailMessage)
             ->greeting('Bonjour '.$notifiable->name.',')
@@ -47,9 +47,9 @@ class StockAlertNotification extends Notification
         }
 
         return $message
-            ->subject("Stock faible : {$this->product->name} ({$quantity} {$this->product->unit})")
+            ->subject("Stock faible : {$this->product->name} ({$quantity})")
             ->line("Le stock du produit **{$this->product->name}** ({$this->product->reference}) vient de passer sous le seuil d'alerte.")
-            ->line("Stock restant : **{$quantity} {$this->product->unit}** (seuil : {$this->product->alert_threshold}).")
+            ->line("Stock restant : **{$quantity}** (seuil : {$this->product->alert_threshold}).")
             ->line('Pensez à passer une nouvelle commande fournisseur.')
             ->action('Voir le produit', route('admin.products.show', $this->product));
     }

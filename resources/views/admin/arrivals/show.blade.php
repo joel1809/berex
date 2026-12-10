@@ -48,7 +48,7 @@
                   <a href="{{ route('admin.products.show', $batch->product) }}" class="cell-main d-block">{{ $batch->product->name }}</a>
                   <div class="cell-sub">Lot {{ $batch->lot_number }}@if ($batch->product->type) · {{ $batch->product->type->label() }}@endif</div>
                 </td>
-                <td class="text-end">{{ number_format($batch->quantity_received, 0, ',', ' ') }} <span class="cell-sub">{{ $batch->product->unit }}</span></td>
+                <td class="text-end">{{ number_format($batch->quantity_received, 0, ',', ' ') }} <span class="cell-sub">{{ $batch->product->unitFor($batch->quantity_received) }}</span></td>
                 <td class="text-end">{{ number_format($line['sold'], 0, ',', ' ') }}</td>
                 <td class="text-end">{{ $line['lost'] !== 0 ? number_format($line['lost'], 0, ',', ' ') : '—' }}</td>
                 <td class="text-end fw-semibold">{{ number_format($batch->quantity, 0, ',', ' ') }}</td>
