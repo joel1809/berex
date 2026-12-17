@@ -1,4 +1,4 @@
-{{-- Same sections, entries and order as the previous application; pages it did not have come last in their section. --}}
+{{-- Same sections, entries and order as the previous application, under a Dashboard link to the overview; pages it did not have come last in their section. --}}
 @php
     $isAdmin = auth()->user()->isAdmin();
     $incomeEntriesActive = request()->routeIs('admin.accounting.entries.*')
@@ -6,12 +6,15 @@
 
     $purchaseOpen = request()->routeIs('admin.arrivals.*', 'admin.stock.entries.*');
     $salesOpen = request()->routeIs('admin.orders.*', 'admin.payments.*');
-    $treasuryOpen = request()->routeIs('admin.dashboard', 'admin.accounting.*');
+    $treasuryOpen = request()->routeIs('admin.accounting.*');
     $customersOpen = request()->routeIs('admin.customers.*');
     $productsOpen = request()->routeIs('admin.products.*', 'admin.categories.*', 'admin.stock.batches', 'admin.stock.movements');
     $settingsOpen = request()->routeIs('admin.expense-types.*', 'admin.suppliers.*', 'admin.beneficiaries.*', 'admin.users.*', 'admin.settings.*');
 @endphp
 <div class="nav-heading">Menu principal</div>
+<a href="{{ route('admin.dashboard') }}" @class(['nav-link-item', 'active' => request()->routeIs('admin.dashboard')])>
+  <i class="bi bi-grid-1x2"></i><span class="nav-label">Dashboard</span>
+</a>
 
 <a href="#menu-purchase" @class(['nav-link-item has-sub', 'collapsed' => ! $purchaseOpen]) data-bs-toggle="collapse" role="button" aria-expanded="{{ $purchaseOpen ? 'true' : 'false' }}" aria-controls="menu-purchase">
   <i class="bi bi-bag"></i><span class="nav-label">Achat</span><i class="bi bi-chevron-down nav-arrow"></i>
@@ -41,7 +44,7 @@
     <a href="{{ route('admin.accounting.entries.index', ['type' => 'depense']) }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.entries.*') && ! $incomeEntriesActive])>Mes dépenses</a>
     <a href="{{ route('admin.accounting.entries.index', ['type' => 'recette']) }}" @class(['sub-link', 'active' => $incomeEntriesActive])>Entrées de caisse</a>
   @endif
-  <a href="{{ route('admin.dashboard') }}" @class(['sub-link', 'active' => request()->routeIs('admin.dashboard')])>Dashboard</a>
+  <a href="{{ route('admin.dashboard') }}" class="sub-link">Dashboard</a>
   @if ($isAdmin)
     <a href="{{ route('admin.accounting.treasury') }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.treasury')])>Soldes &amp; journal</a>
     <a href="{{ route('admin.accounting.suppliers') }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.suppliers')])>Dettes fournisseurs</a>

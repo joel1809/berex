@@ -45,7 +45,7 @@ class AccessControlTest extends TestCase
 
         $managerPage = $this->actingAs(User::factory()->manager()->create())->get(route('admin.dashboard'))
             ->assertSee(route('admin.suppliers.index'), false)
-            ->assertSee('>Dashboard</a>', false);
+            ->assertSee('<span class="nav-label">Dashboard</span>', false);
         foreach ($adminOnlyUrls as $url) {
             $managerPage->assertDontSee('href="'.$url.'"', false);
         }
