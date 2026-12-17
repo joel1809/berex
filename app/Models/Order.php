@@ -128,6 +128,14 @@ class Order extends Model
         return ! $this->hasPayments();
     }
 
+    /**
+     * A pending or validated order can be cancelled as long as no money has been collected on it.
+     */
+    public function isCancellable(): bool
+    {
+        return $this->status->canBeCancelled() && ! $this->hasPayments();
+    }
+
     public function hasPayments(): bool
     {
         return $this->relationLoaded('payments') ? $this->payments->isNotEmpty() : $this->payments()->exists();

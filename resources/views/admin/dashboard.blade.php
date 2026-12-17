@@ -22,7 +22,7 @@
       <span class="qa-text"><span class="qa-title">Saisir une commande</span><span class="qa-sub">Pour un centre de santé, un médecin ou un particulier</span></span>
       <i class="bi bi-arrow-right qa-arrow"></i>
     </a>
-    <a href="{{ route('admin.stock.batches', ['expiry' => 'soon']) }}" class="qa-tile qa-warning">
+    <a href="{{ route('admin.stock.batches', ['expiry' => 'watch']) }}" class="qa-tile qa-warning">
       <span class="qa-icon"><i class="bi bi-hourglass-split"></i></span>
       <span class="qa-text"><span class="qa-title">Péremptions</span><span class="qa-sub">Lots à surveiller</span></span>
       <i class="bi bi-arrow-right qa-arrow"></i>
@@ -47,7 +47,7 @@
     <x-kpi icon="bi-people" label="Clients" :value="$stats['customers']" :meta="$stats['customersByType']" :href="route('admin.customers.index')" />
     <x-kpi icon="bi-capsule" label="Produits actifs" :value="$stats['products']" meta="Au catalogue" :href="route('admin.products.index')" />
     <x-kpi icon="bi-exclamation-triangle" label="Stock faible / rupture" :value="$stats['lowStock']" meta="Sous le seuil d'alerte" :href="route('admin.products.index', ['stock' => 'low'])" />
-    <x-kpi icon="bi-calendar-x" label="Lots à surveiller" :value="$stats['expiringBatches']" :meta="'Périmés ou < '.\App\Models\StockBatch::EXPIRY_WARNING_DAYS.' jours'" :href="route('admin.stock.batches', ['expiry' => 'soon'])" />
+    <x-kpi icon="bi-calendar-x" label="Lots à surveiller" :value="$stats['expiringBatches']" :meta="'Périmés ou < '.\App\Models\StockBatch::EXPIRY_WARNING_DAYS.' jours'" :href="route('admin.stock.batches', ['expiry' => 'watch'])" />
   </section>
 
   <section class="card mb-4">
@@ -116,7 +116,7 @@
     </div>
     <div class="col-lg-6">
       <div class="card h-100">
-        <div class="card-pad pb-0"><div class="card-title-row"><h2>Péremptions proches</h2><a href="{{ route('admin.stock.batches', ['expiry' => 'soon']) }}" class="small fw-semibold">Tout voir</a></div></div>
+        <div class="card-pad pb-0"><div class="card-title-row"><h2>Péremptions proches</h2><a href="{{ route('admin.stock.batches', ['expiry' => 'watch']) }}" class="small fw-semibold">Tout voir</a></div></div>
         @if ($expiringBatches->isEmpty())
           <x-empty icon="bi-check2-circle" title="Aucun lot à surveiller" />
         @else

@@ -33,6 +33,7 @@ class StockController extends Controller
             ->available()
             ->when($filter === 'expired', fn ($query) => $query->whereDate('expires_at', '<', today()))
             ->when($filter === 'soon', fn ($query) => $query->whereDate('expires_at', '>=', today())->whereDate('expires_at', '<=', today()->addDays(StockBatch::EXPIRY_WARNING_DAYS)))
+            ->when($filter === 'watch', fn ($query) => $query->expiringWithin(StockBatch::EXPIRY_WARNING_DAYS))
             ->when($request->query('q'), fn ($query, $term) => $query->where(fn ($inner) => $inner
                 ->where('lot_number', 'like', "%{$term}%")
                 ->orWhereHas('product', fn ($product) => $product->search($term))))

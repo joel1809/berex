@@ -17,6 +17,7 @@
         <option value="">Toutes les dates</option>
         <option value="expired" @selected(request('expiry') === 'expired')>Périmés</option>
         <option value="soon" @selected(request('expiry') === 'soon')>Expirent dans {{ \App\Models\StockBatch::EXPIRY_WARNING_DAYS }} jours</option>
+        <option value="watch" @selected(request('expiry') === 'watch')>Périmés ou expirent dans {{ \App\Models\StockBatch::EXPIRY_WARNING_DAYS }} jours</option>
       </select>
     </x-filter-bar>
 

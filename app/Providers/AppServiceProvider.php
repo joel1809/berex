@@ -50,7 +50,7 @@ class AppServiceProvider extends ServiceProvider
         $alerts = array_values(array_filter([
             $pendingOrders ? ['icon' => 'bi-cart3', 'title' => "{$pendingOrders} commande(s) en attente", 'text' => 'À valider et préparer', 'url' => route('admin.orders.index', ['status' => OrderStatus::Pending->value])] : null,
             $lowStock ? ['icon' => 'bi-exclamation-triangle', 'title' => "{$lowStock} produit(s) en stock faible", 'text' => 'Sous le seuil d\'alerte', 'url' => route('admin.products.index', ['stock' => 'low'])] : null,
-            $expiring ? ['icon' => 'bi-hourglass-split', 'title' => "{$expiring} lot(s) proches de la péremption", 'text' => 'Dans les '.StockBatch::EXPIRY_WARNING_DAYS.' jours ou déjà périmés', 'url' => route('admin.stock.batches', ['expiry' => 'soon'])] : null,
+            $expiring ? ['icon' => 'bi-hourglass-split', 'title' => "{$expiring} lot(s) proches de la péremption", 'text' => 'Dans les '.StockBatch::EXPIRY_WARNING_DAYS.' jours ou déjà périmés', 'url' => route('admin.stock.batches', ['expiry' => 'watch'])] : null,
         ]));
 
         $view->with([

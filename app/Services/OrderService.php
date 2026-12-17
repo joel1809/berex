@@ -176,6 +176,8 @@ class OrderService
 
     /**
      * Cancel an order; goods already taken from stock go back to their lots.
+     * An order on which money was collected cannot be cancelled: the application does not handle refunds,
+     * so the payment would stay in the treasury while the sale left the revenue.
      */
     public function cancel(Order $order, ?User $user): void
     {
@@ -184,6 +186,10 @@ class OrderService
 
             if (! $order->status->canBeCancelled()) {
                 throw new BusinessRuleException('Cette commande ne peut plus être annulée.');
+            }
+
+            if ($order->hasPayments()) {
+                throw new BusinessRuleException('Impossible d\'annuler une commande sur laquelle un paiement a été enregistré.');
             }
 
             if ($order->status === OrderStatus::Validated) {

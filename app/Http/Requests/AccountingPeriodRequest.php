@@ -35,8 +35,18 @@ class AccountingPeriodRequest extends FormRequest
         return $this->filled('du') ? CarbonImmutable::parse($this->query('du'))->startOfDay() : CarbonImmutable::today()->startOfMonth();
     }
 
+    /**
+     * The end of the period: the given day, otherwise the end of the current month,
+     * or the end of the start month when the period starts after the current month.
+     */
     public function to(): CarbonImmutable
     {
-        return $this->filled('au') ? CarbonImmutable::parse($this->query('au'))->startOfDay() : CarbonImmutable::today()->endOfMonth()->startOfDay();
+        if ($this->filled('au')) {
+            return CarbonImmutable::parse($this->query('au'))->startOfDay();
+        }
+
+        $endOfCurrentMonth = CarbonImmutable::today()->endOfMonth()->startOfDay();
+
+        return $this->from()->greaterThan($endOfCurrentMonth) ? $this->from()->endOfMonth()->startOfDay() : $endOfCurrentMonth;
     }
 }

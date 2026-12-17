@@ -116,6 +116,20 @@ class StockManagementTest extends TestCase
         $this->assertSame(StockMovementType::Expired, $batch->product->movements()->sole()->type);
     }
 
+    public function test_the_lots_to_watch_gather_expired_lots_and_lots_expiring_soon(): void
+    {
+        $expired = StockBatch::factory()->expired()->create(['lot_number' => 'LOT-PERIME']);
+        StockBatch::factory()->create(['lot_number' => 'LOT-BIENTOT', 'expires_at' => today()->addDays(10)]);
+        StockBatch::factory()->create(['lot_number' => 'LOT-LOINTAIN', 'expires_at' => today()->addYears(2)]);
+
+        $this->actingAs(User::factory()->manager()->create())
+            ->get(route('admin.stock.batches', ['expiry' => 'watch']))
+            ->assertOk()
+            ->assertSee($expired->lot_number)
+            ->assertSee('LOT-BIENTOT')
+            ->assertDontSee('LOT-LOINTAIN');
+    }
+
     public function test_a_product_with_history_is_deactivated_instead_of_deleted(): void
     {
         $batch = StockBatch::factory()->create();

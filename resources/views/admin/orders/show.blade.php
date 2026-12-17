@@ -31,7 +31,7 @@
         <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i>Supprimer</button>
       </form>
     @endif
-    @if ($order->status->canBeCancelled())
+    @if ($order->isCancellable())
       <form method="POST" action="{{ route('admin.orders.cancel', $order) }}" data-confirm="Annuler la commande {{ $order->reference }} ?{{ $order->status === OrderStatus::Validated ? ' Les quantités sorties seront réintégrées dans leurs lots.' : '' }}" data-confirm-class="btn-danger" data-confirm-label="Annuler la commande">
         @csrf
         <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-x-circle me-1"></i>Annuler</button>

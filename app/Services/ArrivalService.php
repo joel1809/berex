@@ -59,25 +59,29 @@ class ArrivalService
 
     /**
      * Update an arrival; its lots and the payments made for it follow a change of supplier
-     * so that the supplier accounts stay right.
+     * so that the supplier accounts stay right. An arrival moved to another year takes the next number
+     * of that year, since arrivals are numbered from 1 each year.
      *
      * @param  array{supplier_id?: ?int, ordered_at?: ?string, received_at: string, notes?: ?string}  $data
      */
     public function update(Arrival $arrival, array $data): Arrival
     {
         return DB::transaction(function () use ($arrival, $data): Arrival {
+            $year = (int) Carbon::parse($data['received_at'])->format('Y');
+
+            if ($year !== $arrival->year) {
+                $data['year'] = $year;
+                $data['number'] = (int) Arrival::query()->where('year', $year)->lockForUpdate()->max('number') + 1;
+            }
+
             $arrival->update($data);
 
             if (! $arrival->wasChanged('supplier_id')) {
                 return $arrival;
             }
 
-            if ($arrival->supplier_id === null) {
-                if ($arrival->supplierPayments()->exists()) {
-                    throw new BusinessRuleException('Cet arrivage a déjà été payé à son fournisseur : choisissez un autre fournisseur au lieu de le retirer.');
-                }
-
-                return $arrival;
+            if ($arrival->supplier_id === null && $arrival->supplierPayments()->exists()) {
+                throw new BusinessRuleException('Cet arrivage a déjà été payé à son fournisseur : choisissez un autre fournisseur au lieu de le retirer.');
             }
 
             $arrival->batches()->update(['supplier_id' => $arrival->supplier_id]);

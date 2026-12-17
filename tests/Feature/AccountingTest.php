@@ -40,6 +40,16 @@ class AccountingTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())->get(route('admin.accounting.treasury'))->assertOk();
     }
 
+    public function test_a_period_starting_after_the_current_month_ends_with_its_own_month(): void
+    {
+        $this->travelTo('2027-05-20');
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('admin.accounting.entries.index', ['du' => '2027-07-01']))
+            ->assertOk()
+            ->assertViewHas('to', fn (CarbonImmutable $to): bool => $to->toDateString() === '2027-07-31');
+    }
+
     public function test_balances_gather_every_money_movement_of_each_account(): void
     {
         $this->travelTo('2027-05-20');

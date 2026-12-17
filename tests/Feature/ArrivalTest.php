@@ -269,6 +269,34 @@ class ArrivalTest extends TestCase
         $this->assertSame($supplier->id, $arrival->refresh()->supplier_id);
     }
 
+    public function test_the_lots_of_an_arrival_leave_its_supplier_account_when_the_supplier_is_removed(): void
+    {
+        $supplier = Supplier::factory()->create();
+        $arrival = Arrival::factory()->create(['supplier_id' => $supplier->id, 'received_at' => today()]);
+        $batch = StockBatch::factory()->create(['arrival_id' => $arrival->id, 'supplier_id' => $supplier->id]);
+
+        $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'supplier_id' => '',
+            'received_at' => today()->toDateString(),
+        ])->assertSessionHas('success');
+
+        $this->assertNull($arrival->refresh()->supplier_id);
+        $this->assertNull($batch->refresh()->supplier_id);
+    }
+
+    public function test_an_arrival_moved_to_another_year_takes_the_next_number_of_that_year(): void
+    {
+        $this->travelTo('2027-03-10');
+        Arrival::factory()->create(['year' => 2026, 'number' => 4]);
+        $arrival = Arrival::factory()->create(['year' => 2027, 'number' => 1, 'ordered_at' => null, 'received_at' => '2027-01-05']);
+
+        $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'received_at' => '2026-12-28',
+        ])->assertSessionHas('success');
+
+        $this->assertSame('Commande 5 – 2026', $arrival->refresh()->label);
+    }
+
     public function test_staff_record_and_remove_expenses_of_an_arrival(): void
     {
         $manager = User::factory()->manager()->create();

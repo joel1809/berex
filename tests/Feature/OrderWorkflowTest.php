@@ -130,6 +130,23 @@ class OrderWorkflowTest extends TestCase
         $this->assertSame(OrderStatus::Delivered, $order->refresh()->status);
     }
 
+    public function test_an_order_with_a_payment_cannot_be_cancelled(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        StockBatch::factory()->for($product)->create(['quantity' => 10, 'quantity_received' => 10]);
+        $service = app(OrderService::class);
+        $order = $service->create(Customer::factory()->create(), null, $manager, [['product_id' => $product->id, 'quantity' => 2]]);
+        $service->validate($order, $manager);
+        $service->recordPayment($order->refresh(), ['amount' => 500, 'method' => 'especes', 'paid_at' => today()->toDateString()], $manager);
+
+        $this->actingAs($manager)->get(route('admin.orders.show', $order))->assertOk()->assertDontSee(route('admin.orders.cancel', $order));
+        $this->actingAs($manager)->post(route('admin.orders.cancel', $order))->assertSessionHas('error');
+
+        $this->assertSame(OrderStatus::Validated, $order->refresh()->status);
+        $this->assertSame(8, $product->refresh()->stock_quantity);
+    }
+
     public function test_payment_cannot_exceed_the_balance_due(): void
     {
         $manager = User::factory()->manager()->create();
