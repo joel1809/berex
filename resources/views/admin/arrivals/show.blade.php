@@ -133,7 +133,7 @@
           @csrf
           <div class="row g-2 align-items-end">
             <div class="col-md-4"><x-input name="label" label="Libellé" placeholder="Transport, dédouanement..." required /></div>
-            <div class="col-md-2"><x-input name="amount" type="number" step="0.01" min="0.01" label="Montant ({{ config('berex.currency') }})" required /></div>
+            <div class="col-md-2"><x-input name="amount" type="number" step="{{ \App\Support\Money::step() }}" min="0.01" label="Montant ({{ config('berex.currency') }})" required /></div>
             <div class="col-md-2"><x-select name="account" label="Payé depuis" :options="\App\Enums\TreasuryAccount::options()" :value="\App\Enums\TreasuryAccount::Cash" required /></div>
             <div class="col-md-2"><x-input name="spent_at" type="date" label="Date" :value="today()->toDateString()" :max="today()->toDateString()" required /></div>
             <div class="col-md-2"><button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-plus-lg me-1"></i>Ajouter</button></div>
@@ -168,7 +168,7 @@
               @csrf
               <input type="hidden" name="arrival_id" value="{{ $arrival->id }}">
               <div class="row g-2">
-                <div class="col-6"><x-input name="amount" id="supplier_amount" type="number" step="0.01" min="0.01" label="Montant" :value="$summary['supplierDue'] > 0 ? $summary['supplierDue'] : null" required /></div>
+                <div class="col-6"><x-input name="amount" id="supplier_amount" type="number" step="{{ \App\Support\Money::step() }}" min="0.01" label="Montant" :value="$summary['supplierDue'] > 0 ? $summary['supplierDue'] : null" required /></div>
                 <div class="col-6"><x-input name="paid_at" type="date" label="Date" :value="today()->toDateString()" :max="today()->toDateString()" required /></div>
                 <div class="col-6"><x-select name="account" id="supplier_account" label="Payé depuis" :options="\App\Enums\TreasuryAccount::options()" :value="\App\Enums\TreasuryAccount::Bank" required /></div>
                 <div class="col-6"><x-input name="reference" label="Référence" /></div>

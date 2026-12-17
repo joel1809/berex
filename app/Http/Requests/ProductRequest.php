@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ProductType;
+use App\Rules\CurrencyPrecision;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,7 @@ class ProductRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'unit' => ['required', 'string', 'max:40'],
-            'unit_price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            'unit_price' => ['required', 'numeric', 'min:0', 'max:9999999999', new CurrencyPrecision],
             'alert_threshold' => ['required', 'integer', 'min:0', 'max:1000000'],
             'is_active' => ['boolean'],
         ];

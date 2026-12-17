@@ -41,4 +41,14 @@ class PaymentController extends Controller
 
         return back()->with('success', 'Paiement enregistré.');
     }
+
+    /**
+     * Remove a customer payment entered by mistake; administrators only, since it takes money out of the treasury.
+     */
+    public function destroy(Order $order, Payment $payment, OrderService $orderService): RedirectResponse
+    {
+        $orderService->deletePayment($order, $payment);
+
+        return back()->with('success', 'Paiement supprimé : le reste à payer de la commande a été recalculé.');
+    }
 }

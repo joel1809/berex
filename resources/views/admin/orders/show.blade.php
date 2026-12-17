@@ -74,10 +74,20 @@
         @else
           <div class="table-responsive">
             <table class="table data-table mb-0">
-              <thead><tr><th>Date</th><th>Mode</th><th>Référence</th><th>Saisi par</th><th class="text-end">Montant</th></tr></thead>
+              <thead><tr><th>Date</th><th>Mode</th><th>Référence</th><th>Saisi par</th><th class="text-end">Montant</th>@if (auth()->user()->isAdmin())<th></th>@endif</tr></thead>
               <tbody>
                 @foreach ($order->payments as $payment)
-                  <tr><td>{{ $payment->paid_at->format('d/m/Y') }}</td><td>{{ $payment->method->label() }}</td><td>{{ $payment->reference ?? '—' }}</td><td>{{ $payment->recordedBy?->name ?? '—' }}</td><td class="text-end fw-semibold">@money($payment->amount)</td></tr>
+                  <tr>
+                    <td>{{ $payment->paid_at->format('d/m/Y') }}</td><td>{{ $payment->method->label() }}</td><td>{{ $payment->reference ?? '—' }}</td><td>{{ $payment->recordedBy?->name ?? '—' }}</td><td class="text-end fw-semibold">@money($payment->amount)</td>
+                    @if (auth()->user()->isAdmin())
+                      <td class="text-end">
+                        <form method="POST" action="{{ route('admin.orders.payments.destroy', [$order, $payment]) }}" data-confirm="Supprimer ce paiement de {{ \App\Support\Money::format($payment->amount) }} ?" data-confirm-class="btn-danger" data-confirm-label="Supprimer">
+                          @csrf @method('DELETE')
+                          <button type="submit" class="icon-btn text-danger" aria-label="Supprimer le paiement" title="Supprimer le paiement"><i class="bi bi-trash"></i></button>
+                        </form>
+                      </td>
+                    @endif
+                  </tr>
                 @endforeach
               </tbody>
             </table>
@@ -122,7 +132,7 @@
           <div class="modal-body">
             <p class="small text-secondary">Reste à payer : <strong>@money($order->balanceDue())</strong></p>
             <div class="row g-3">
-              <div class="col-sm-6"><label class="form-label" for="amount">Montant <span class="req">*</span></label><input type="number" step="0.01" min="1" max="{{ $order->balanceDue() }}" class="form-control" id="amount" name="amount" value="{{ old('amount', $order->balanceDue()) }}" required></div>
+              <div class="col-sm-6"><label class="form-label" for="amount">Montant <span class="req">*</span></label><input type="number" step="{{ \App\Support\Money::step() }}" min="{{ \App\Support\Money::step() }}" max="{{ $order->balanceDue() }}" class="form-control" id="amount" name="amount" value="{{ old('amount', $order->balanceDue()) }}" required></div>
               <div class="col-sm-6"><label class="form-label" for="paid_at">Date <span class="req">*</span></label><input type="date" class="form-control" id="paid_at" name="paid_at" value="{{ old('paid_at', today()->toDateString()) }}" max="{{ today()->toDateString() }}" required></div>
               <div class="col-sm-6">
                 <label class="form-label" for="method">Mode <span class="req">*</span></label>

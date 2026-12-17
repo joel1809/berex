@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\CashEntryCategory;
 use App\Enums\TreasuryAccount;
 use App\Models\ExpenseType;
+use App\Rules\CurrencyPrecision;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -31,7 +32,7 @@ class CashEntryRequest extends FormRequest
             'category' => ['exclude_unless:kind,'.self::INCOME, 'required', Rule::enum(CashEntryCategory::class)->only(CashEntryCategory::incomes())],
             'account' => ['required', Rule::enum(TreasuryAccount::class)],
             'label' => ['required', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999', new CurrencyPrecision],
             'entry_date' => ['required', 'date', 'before_or_equal:today'],
             'reference' => ['nullable', 'string', 'max:120'],
         ];

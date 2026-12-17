@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\TreasuryAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ArrivalExpenseRequest;
 use App\Http\Requests\ArrivalRequest;
@@ -10,6 +11,7 @@ use App\Models\ArrivalExpense;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Services\ArrivalService;
+use App\Services\TreasuryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -99,9 +101,13 @@ class ArrivalController extends Controller
         return redirect()->route('admin.arrivals.index')->with('success', "{$arrival->label} supprimée.");
     }
 
-    public function storeExpense(ArrivalExpenseRequest $request, Arrival $arrival): RedirectResponse
+    public function storeExpense(ArrivalExpenseRequest $request, Arrival $arrival, TreasuryService $treasury): RedirectResponse
     {
-        $arrival->expenses()->create($request->validated());
+        $data = $request->validated();
+        $treasury->withoutOverdraft(
+            [[TreasuryAccount::from($data['account']), $data['spent_at']]],
+            fn (): ArrivalExpense => $arrival->expenses()->create($data),
+        );
 
         return back()->with('success', 'Dépense ajoutée.');
     }

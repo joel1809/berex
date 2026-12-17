@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\TreasuryAccount;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Arrival;
 use App\Models\StockBatch;
@@ -15,6 +16,8 @@ use Illuminate\Support\Collection;
  */
 class SupplierAccountService
 {
+    public function __construct(private TreasuryService $treasury) {}
+
     /**
      * Suppliers with purchases or payments, largest debt first.
      *
@@ -64,7 +67,7 @@ class SupplierAccountService
             throw new BusinessRuleException('Cet arrivage ne provient pas de ce fournisseur.');
         }
 
-        return SupplierPayment::create([
+        return $this->treasury->withoutOverdraft([[TreasuryAccount::from($data['account']), $data['paid_at']]], fn (): SupplierPayment => SupplierPayment::create([
             'supplier_id' => $supplierId,
             'arrival_id' => $arrival?->id,
             'account' => $data['account'],
@@ -72,6 +75,6 @@ class SupplierAccountService
             'paid_at' => $data['paid_at'],
             'reference' => $data['reference'] ?? null,
             'recorded_by' => $user->id,
-        ]);
+        ]));
     }
 }

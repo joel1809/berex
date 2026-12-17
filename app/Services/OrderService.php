@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 
 class OrderService
 {
-    public function __construct(private StockService $stockService) {}
+    public function __construct(private StockService $stockService, private TreasuryService $treasury) {}
 
     /**
      * Create a pending order for a customer, entered by a staff member.
@@ -225,6 +225,18 @@ class OrderService
             }
 
             return $order->payments()->create([...$data, 'recorded_by' => $user->id]);
+        });
+    }
+
+    /**
+     * Remove a payment entered by mistake (wrong amount, method or order). The money leaves the account
+     * it had been put in, which must not become overdrawn because of it.
+     */
+    public function deletePayment(Order $order, Payment $payment): void
+    {
+        $this->treasury->withoutOverdraft([[$payment->method->account(), $payment->paid_at]], function () use ($order, $payment): void {
+            Order::query()->lockForUpdate()->findOrFail($order->id);
+            $payment->delete();
         });
     }
 

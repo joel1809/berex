@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CashEntryCategory;
 use App\Enums\TreasuryAccount;
 use App\Models\Arrival;
 use App\Models\ArrivalExpense;
+use App\Models\CashEntry;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\StockBatch;
@@ -301,6 +303,7 @@ class ArrivalTest extends TestCase
     {
         $manager = User::factory()->manager()->create();
         $arrival = Arrival::factory()->create();
+        CashEntry::factory()->income(CashEntryCategory::OpeningBalance)->create(['account' => TreasuryAccount::Bank, 'amount' => 500000, 'entry_date' => today()->subMonth()]);
 
         $this->actingAs($manager)->post(route('admin.arrivals.expenses.store', $arrival), ['label' => '', 'amount' => 0, 'spent_at' => today()->toDateString()])
             ->assertSessionHasErrors(['label', 'amount']);

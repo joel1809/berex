@@ -30,6 +30,18 @@ class AccountingTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * Put money on every account a month ago, so that the operations of a test do not overdraw them.
+     */
+    private function openAccounts(float $amount = 1000000): void
+    {
+        foreach (TreasuryAccount::cases() as $account) {
+            CashEntry::factory()->income(CashEntryCategory::OpeningBalance)->create([
+                'account' => $account, 'amount' => $amount, 'entry_date' => today()->subMonth(),
+            ]);
+        }
+    }
+
     public function test_only_administrators_access_the_accounting(): void
     {
         $manager = User::factory()->manager()->create();
@@ -124,6 +136,7 @@ class AccountingTest extends TestCase
         $supplier = Supplier::factory()->create();
         $arrival = Arrival::factory()->create(['supplier_id' => $supplier->id]);
         StockBatch::factory()->create(['arrival_id' => $arrival->id, 'supplier_id' => $supplier->id, 'quantity_received' => 100, 'quantity' => 100, 'unit_cost' => 500]);
+        $this->openAccounts();
 
         $this->actingAs($admin)->post(route('admin.accounting.supplier-payments.store'), [
             'arrival_id' => $arrival->id, 'account' => 'banque', 'amount' => 30000, 'paid_at' => today()->toDateString(), 'reference' => 'VIR-1',
@@ -182,6 +195,7 @@ class AccountingTest extends TestCase
         $admin = User::factory()->admin()->create();
         $rent = ExpenseType::factory()->create(['name' => 'Loyer du magasin', 'category' => CashEntryCategory::Rent]);
         $landlord = Beneficiary::factory()->create(['name' => 'Propriétaire Magasin']);
+        $this->openAccounts();
 
         $this->actingAs($admin)->post(route('admin.accounting.entries.store'), ['kind' => 'depense', 'expense_type_id' => 999, 'account' => 'caisse', 'label' => '', 'amount' => 0, 'entry_date' => today()->addDay()->toDateString()])
             ->assertSessionHasErrors(['expense_type_id', 'label', 'amount', 'entry_date']);
@@ -191,7 +205,7 @@ class AccountingTest extends TestCase
             'account' => 'banque', 'label' => 'Loyer de mai', 'amount' => 150000, 'entry_date' => today()->toDateString(),
         ])->assertRedirect(route('admin.accounting.entries.index', ['type' => 'depense']));
 
-        $entry = CashEntry::query()->sole();
+        $entry = CashEntry::query()->whereNotNull('expense_type_id')->sole();
         $this->assertSame(CashEntryCategory::Rent, $entry->category);
         $this->assertTrue($entry->expenseType->is($rent));
         $this->assertTrue($entry->beneficiary->is($landlord));
@@ -251,6 +265,7 @@ class AccountingTest extends TestCase
     public function test_a_transfer_must_go_to_another_account(): void
     {
         $admin = User::factory()->admin()->create();
+        $this->openAccounts();
 
         $this->actingAs($admin)->post(route('admin.accounting.transfers.store'), ['from_account' => 'caisse', 'to_account' => 'caisse', 'amount' => 1000, 'transferred_at' => today()->toDateString()])
             ->assertSessionHasErrors('to_account');

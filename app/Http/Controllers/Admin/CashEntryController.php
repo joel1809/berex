@@ -10,6 +10,7 @@ use App\Http\Requests\CashEntryRequest;
 use App\Models\Beneficiary;
 use App\Models\CashEntry;
 use App\Models\ExpenseType;
+use App\Services\TreasuryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -80,9 +81,13 @@ class CashEntryController extends Controller
         ]), $isIncome));
     }
 
-    public function store(CashEntryRequest $request): RedirectResponse
+    public function store(CashEntryRequest $request, TreasuryService $treasury): RedirectResponse
     {
-        $entry = CashEntry::create([...$request->entryAttributes(), 'recorded_by' => $request->user()->id]);
+        $attributes = $request->entryAttributes();
+        $entry = $treasury->withoutOverdraft(
+            [[TreasuryAccount::from($attributes['account']), $attributes['entry_date']]],
+            fn (): CashEntry => CashEntry::create([...$attributes, 'recorded_by' => $request->user()->id]),
+        );
 
         return redirect()->route('admin.accounting.entries.index', ['type' => $this->kindOf($entry)])
             ->with('success', ($entry->isIncome() ? 'Recette' : 'Dépense').' enregistrée.');
@@ -93,16 +98,20 @@ class CashEntryController extends Controller
         return view('admin.accounting.entries.form', $this->formData($entry, $entry->isIncome()));
     }
 
-    public function update(CashEntryRequest $request, CashEntry $entry): RedirectResponse
+    public function update(CashEntryRequest $request, CashEntry $entry, TreasuryService $treasury): RedirectResponse
     {
-        $entry->update($request->entryAttributes());
+        $attributes = $request->entryAttributes();
+        $treasury->withoutOverdraft(
+            [[$entry->account, $entry->entry_date], [TreasuryAccount::from($attributes['account']), $attributes['entry_date']]],
+            fn (): bool => $entry->update($attributes),
+        );
 
         return redirect()->route('admin.accounting.entries.index', ['type' => $this->kindOf($entry)])->with('success', 'Opération mise à jour.');
     }
 
-    public function destroy(CashEntry $entry): RedirectResponse
+    public function destroy(CashEntry $entry, TreasuryService $treasury): RedirectResponse
     {
-        $entry->delete();
+        $treasury->withoutOverdraft([[$entry->account, $entry->entry_date]], fn (): ?bool => $entry->delete());
 
         return redirect()->route('admin.accounting.entries.index')->with('success', 'Opération supprimée.');
     }

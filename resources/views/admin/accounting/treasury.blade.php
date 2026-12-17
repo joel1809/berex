@@ -75,7 +75,7 @@
           <div class="row g-3">
             <div class="col-sm-6"><x-select name="from_account" label="De" :options="\App\Enums\TreasuryAccount::options()" :value="\App\Enums\TreasuryAccount::Cash" required /></div>
             <div class="col-sm-6"><x-select name="to_account" label="Vers" :options="\App\Enums\TreasuryAccount::options()" :value="\App\Enums\TreasuryAccount::Bank" required /></div>
-            <div class="col-sm-6"><x-input name="amount" type="number" step="0.01" min="0.01" label="Montant ({{ config('berex.currency') }})" required /></div>
+            <div class="col-sm-6"><x-input name="amount" type="number" step="{{ \App\Support\Money::step() }}" min="0.01" label="Montant ({{ config('berex.currency') }})" required /></div>
             <div class="col-sm-6"><x-input name="transferred_at" type="date" label="Date" :value="today()->toDateString()" :max="today()->toDateString()" required /></div>
             <div class="col-12"><x-input name="label" label="Libellé" placeholder="Versement en banque, retrait..." /></div>
           </div>

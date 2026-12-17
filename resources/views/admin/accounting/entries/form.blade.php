@@ -33,7 +33,7 @@
         @endif
         <div class="col-md-6"><x-select name="account" :label="$isIncome ? 'Reçu sur' : 'Payé depuis'" :value="$entry->account" :options="\App\Enums\TreasuryAccount::options()" required /></div>
         <div class="col-md-6"><x-input name="label" label="Libellé" :value="$entry->label" :placeholder="$isIncome ? 'Apport en capital...' : 'Loyer du mois de mars...'" required /></div>
-        <div class="col-md-3"><x-input name="amount" type="number" step="0.01" min="0.01" label="Montant ({{ config('berex.currency') }})" :value="$entry->amount" required /></div>
+        <div class="col-md-3"><x-input name="amount" type="number" step="{{ \App\Support\Money::step() }}" min="0.01" label="Montant ({{ config('berex.currency') }})" :value="$entry->amount" required /></div>
         <div class="col-md-3"><x-input name="entry_date" type="date" label="Date" :value="$entry->entry_date?->toDateString()" :max="today()->toDateString()" required /></div>
         <div class="col-md-6"><x-input name="reference" label="Référence" :value="$entry->reference" placeholder="N° de reçu, de facture, de transaction..." /></div>
       </div>

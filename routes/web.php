@@ -69,6 +69,8 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function (): void {
         Route::post('commandes/{order}/annuler', [Admin\OrderController::class, 'cancel'])->name('orders.cancel');
         Route::get('commandes/{order}/facture', [Admin\OrderController::class, 'invoice'])->name('orders.invoice');
         Route::post('commandes/{order}/paiements', [Admin\PaymentController::class, 'store'])->name('orders.payments.store');
+        Route::delete('commandes/{order}/paiements/{payment}', [Admin\PaymentController::class, 'destroy'])
+            ->name('orders.payments.destroy')->scopeBindings()->middleware('role:admin');
 
         Route::get('paiements', [Admin\PaymentController::class, 'index'])->name('payments.index');
 

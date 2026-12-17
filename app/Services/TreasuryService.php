@@ -5,15 +5,20 @@ namespace App\Services;
 use App\Enums\CashEntryCategory;
 use App\Enums\PaymentMethod;
 use App\Enums\TreasuryAccount;
+use App\Exceptions\BusinessRuleException;
 use App\Models\ArrivalExpense;
 use App\Models\CashEntry;
 use App\Models\CashTransfer;
 use App\Models\Payment;
 use App\Models\SupplierPayment;
+use App\Support\Money;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Money in and out of the company's accounts (cash, bank, mobile money).
@@ -31,27 +36,126 @@ class TreasuryService
     public function balances(?CarbonInterface $until = null): array
     {
         $balances = array_fill_keys(array_map(fn (TreasuryAccount $account): string => $account->value, TreasuryAccount::cases()), 0.0);
-        $until = ($until ?? today())->toDateString();
+        $before = ($until ?? today())->copy()->addDay()->toDateString();
 
-        Payment::query()->where('paid_at', '<=', $until)
+        Payment::query()->where('paid_at', '<', $before)
             ->selectRaw('method, sum(amount) as total')->groupBy('method')->toBase()->get()
             ->each(function ($row) use (&$balances): void {
                 $balances[PaymentMethod::from($row->method)->account()->value] += (float) $row->total;
             });
 
-        CashEntry::query()->where('entry_date', '<=', $until)
+        CashEntry::query()->where('entry_date', '<', $before)
             ->selectRaw('account, category, sum(amount) as total')->groupBy('account', 'category')->toBase()->get()
             ->each(function ($row) use (&$balances): void {
                 $sign = CashEntryCategory::from($row->category)->isIncome() ? 1 : -1;
                 $balances[$row->account] += $sign * (float) $row->total;
             });
 
-        $this->addTotals($balances, CashTransfer::query()->where('transferred_at', '<=', $until), 'to_account', 1);
-        $this->addTotals($balances, CashTransfer::query()->where('transferred_at', '<=', $until), 'from_account', -1);
-        $this->addTotals($balances, SupplierPayment::query()->where('paid_at', '<=', $until), 'account', -1);
-        $this->addTotals($balances, ArrivalExpense::query()->where('spent_at', '<=', $until), 'account', -1);
+        $this->addTotals($balances, CashTransfer::query()->where('transferred_at', '<', $before), 'to_account', 1);
+        $this->addTotals($balances, CashTransfer::query()->where('transferred_at', '<', $before), 'from_account', -1);
+        $this->addTotals($balances, SupplierPayment::query()->where('paid_at', '<', $before), 'account', -1);
+        $this->addTotals($balances, ArrivalExpense::query()->where('spent_at', '<', $before), 'account', -1);
 
         return $balances;
+    }
+
+    /**
+     * Run an operation that lowers the money of some accounts, and refuse it if it overdraws one of them
+     * on any day from the given date onwards: money cannot leave an account before it came in.
+     * An account that was already overdrawn (history entered without its opening balance) only blocks
+     * operations that make its overdraft worse.
+     *
+     * @template TResult
+     *
+     * @param  array<int, array{0: TreasuryAccount, 1: CarbonInterface|string}>  $accountsFrom  each account lowered, with the date from which it is lowered
+     * @param  Closure(): TResult  $operation
+     * @return TResult
+     */
+    public function withoutOverdraft(array $accountsFrom, Closure $operation): mixed
+    {
+        $earliestDates = [];
+
+        foreach ($accountsFrom as [$account, $date]) {
+            $date = Carbon::parse($date)->toDateString();
+            $earliestDates[$account->value] = min($earliestDates[$account->value] ?? $date, $date);
+        }
+
+        return DB::transaction(function () use ($earliestDates, $operation): mixed {
+            $lowestBefore = $this->lowestBalances($earliestDates);
+            $result = $operation();
+
+            foreach ($this->lowestBalances($earliestDates) as $account => $lowest) {
+                if ($lowest < -0.001 && $lowest < $lowestBefore[$account] - 0.001) {
+                    throw new BusinessRuleException(sprintf(
+                        'Solde insuffisant : le compte %s passerait à %s. Enregistrez d\'abord l\'argent qui y entre (solde d\'ouverture, apport, virement…).',
+                        TreasuryAccount::from($account)->label(),
+                        Money::format($lowest),
+                    ));
+                }
+            }
+
+            return $result;
+        });
+    }
+
+    /**
+     * Lowest end-of-day balance of the account from the given day to its last movement.
+     */
+    public function lowestBalanceFrom(TreasuryAccount $account, CarbonInterface $from): float
+    {
+        $balance = $this->balances($from->copy()->subDay())[$account->value];
+        $lowest = null;
+
+        foreach ($this->dailyNetFlows($account, $from) as $netFlow) {
+            $balance += $netFlow;
+            $lowest = min($lowest ?? $balance, $balance);
+        }
+
+        return $lowest ?? $balance;
+    }
+
+    /**
+     * @param  array<string, string>  $earliestDates  first day to watch, by account value
+     * @return array<string, float> lowest balance, by account value
+     */
+    private function lowestBalances(array $earliestDates): array
+    {
+        return collect($earliestDates)
+            ->map(fn (string $date, string $account): float => $this->lowestBalanceFrom(TreasuryAccount::from($account), Carbon::parse($date)))
+            ->all();
+    }
+
+    /**
+     * Money in minus money out of the account for each day from the given one, oldest first.
+     *
+     * @return array<string, float> keyed by date (Y-m-d)
+     */
+    private function dailyNetFlows(TreasuryAccount $account, CarbonInterface $from): array
+    {
+        $since = $from->toDateString();
+        $flows = [];
+        $add = function (Builder $query, string $dateColumn, int $sign) use (&$flows, $since): void {
+            $query->where($dateColumn, '>=', $since)
+                ->selectRaw("{$dateColumn} as day, sum(amount) as total")->groupBy($dateColumn)->toBase()->get()
+                ->each(function ($row) use (&$flows, $sign): void {
+                    $day = substr((string) $row->day, 0, 10);
+                    $flows[$day] = ($flows[$day] ?? 0.0) + $sign * (float) $row->total;
+                });
+        };
+        $methods = collect(PaymentMethod::cases())->filter(fn (PaymentMethod $method): bool => $method->account() === $account)->map->value->all();
+        $values = fn (array $categories): array => array_map(fn (CashEntryCategory $category): string => $category->value, $categories);
+
+        $add(Payment::query()->whereIn('method', $methods), 'paid_at', 1);
+        $add(CashEntry::query()->where('account', $account)->whereIn('category', $values(CashEntryCategory::incomes())), 'entry_date', 1);
+        $add(CashEntry::query()->where('account', $account)->whereIn('category', $values(CashEntryCategory::expenses())), 'entry_date', -1);
+        $add(CashTransfer::query()->where('to_account', $account), 'transferred_at', 1);
+        $add(CashTransfer::query()->where('from_account', $account), 'transferred_at', -1);
+        $add(SupplierPayment::query()->where('account', $account), 'paid_at', -1);
+        $add(ArrivalExpense::query()->where('account', $account), 'spent_at', -1);
+
+        ksort($flows);
+
+        return $flows;
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\TreasuryAccount;
+use App\Rules\CurrencyPrecision;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -16,7 +17,7 @@ class ArrivalExpenseRequest extends FormRequest
     {
         return [
             'label' => ['required', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999', new CurrencyPrecision],
             'account' => ['required', Rule::enum(TreasuryAccount::class)],
             'spent_at' => ['required', 'date', 'before_or_equal:today'],
         ];

@@ -75,7 +75,7 @@
         <div class="modal-body">
           <div class="row g-3">
             <div class="col-12"><x-select name="supplier_id" label="Fournisseur" :options="$suppliers->pluck('name', 'id')" placeholder="Choisir..." required /></div>
-            <div class="col-sm-6"><x-input name="amount" type="number" step="0.01" min="0.01" label="Montant ({{ config('berex.currency') }})" required /></div>
+            <div class="col-sm-6"><x-input name="amount" type="number" step="{{ \App\Support\Money::step() }}" min="0.01" label="Montant ({{ config('berex.currency') }})" required /></div>
             <div class="col-sm-6"><x-input name="paid_at" type="date" label="Date" :value="today()->toDateString()" :max="today()->toDateString()" required /></div>
             <div class="col-sm-6"><x-select name="account" label="Payé depuis" :options="$accounts" :value="\App\Enums\TreasuryAccount::Bank" required /></div>
             <div class="col-sm-6"><x-input name="reference" label="Référence" placeholder="N° virement, chèque..." /></div>
