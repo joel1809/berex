@@ -36,6 +36,14 @@ class CustomerFactory extends Factory
         ]);
     }
 
+    public function doctor(): static
+    {
+        return $this->state(fn (): array => [
+            'type' => CustomerType::Doctor,
+            'name' => 'Dr '.fake()->lastName(),
+        ]);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn (): array => ['is_active' => false]);

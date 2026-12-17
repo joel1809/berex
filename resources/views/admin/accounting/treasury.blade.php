@@ -1,5 +1,5 @@
 <x-layouts.app title="Trésorerie">
-  <x-page-head title="Trésorerie" :breadcrumbs="['Comptabilité', 'Trésorerie']">
+  <x-page-head title="Trésorerie" :breadcrumbs="['Trésorerie']">
     <a href="{{ route('admin.accounting.entries.create') }}" class="btn btn-outline-danger btn-sm"><i class="bi bi-dash-circle me-1"></i>Nouvelle dépense</a>
     <a href="{{ route('admin.accounting.entries.create', ['type' => 'recette']) }}" class="btn btn-outline-success btn-sm"><i class="bi bi-plus-circle me-1"></i>Nouvelle recette</a>
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#transferModal"><i class="bi bi-arrow-left-right me-1"></i>Virement entre comptes</button>

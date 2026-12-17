@@ -46,7 +46,7 @@ class CustomerController extends Controller
     {
         $customer = Customer::create($request->validated());
 
-        return redirect()->route('admin.customers.show', $customer)->with('success', $customer->isClinic() ? 'Clinique créée. Ajoutez les personnes qui passent commande pour elle.' : 'Client créé.');
+        return redirect()->route('admin.customers.show', $customer)->with('success', $customer->isClinic() ? 'Centre de santé créé. Ajoutez les personnes qui passent commande pour lui.' : 'Client créé.');
     }
 
     public function show(Customer $customer): View

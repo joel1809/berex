@@ -1,5 +1,5 @@
 <x-layouts.app title="Personnel">
-  <x-page-head title="Personnel" :breadcrumbs="['Administration', 'Personnel']">
+  <x-page-head title="Personnel" :breadcrumbs="['Paramétrage', 'Personnel']">
     <a href="{{ route('admin.users.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-person-plus me-1"></i>Nouveau compte</a>
   </x-page-head>
 

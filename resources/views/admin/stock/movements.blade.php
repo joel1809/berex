@@ -1,5 +1,5 @@
 <x-layouts.app title="Mouvements de stock">
-  <x-page-head title="Mouvements de stock" :breadcrumbs="['Inventaire', 'Mouvements']">
+  <x-page-head title="Mouvements de stock" :breadcrumbs="['Gestion produits', 'Mouvements']">
     <a href="{{ route('admin.stock.entries.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-in-down me-1"></i>Réception</a>
   </x-page-head>
 

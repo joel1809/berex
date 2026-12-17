@@ -1,5 +1,5 @@
 <x-layouts.app title="Réception de stock">
-  <x-page-head title="Réception de stock" :breadcrumbs="['Inventaire', 'Réception']" />
+  <x-page-head title="Réception de stock" :breadcrumbs="['Achat', 'Réception']" />
 
   <x-form-errors />
 

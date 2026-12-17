@@ -1,5 +1,5 @@
 <x-layouts.app title="Lots et péremptions">
-  <x-page-head title="Lots et péremptions" :breadcrumbs="['Inventaire', 'Lots']">
+  <x-page-head title="Lots et péremptions" :breadcrumbs="['Gestion produits', 'Lots']">
     <a href="{{ route('admin.stock.entries.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-in-down me-1"></i>Réception</a>
   </x-page-head>
   <x-form-errors />

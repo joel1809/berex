@@ -1,5 +1,5 @@
 <x-layouts.app title="Catégories">
-  <x-page-head title="Catégories" :breadcrumbs="['Catalogue', 'Catégories']" />
+  <x-page-head title="Catégories" :breadcrumbs="['Gestion produits', 'Catégories']" />
   <x-form-errors />
 
   <div class="row g-3">

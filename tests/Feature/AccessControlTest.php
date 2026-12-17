@@ -33,6 +33,18 @@ class AccessControlTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())->get(route('admin.users.index'))->assertOk();
     }
 
+    public function test_only_administrators_see_the_treasury_and_settings_menus(): void
+    {
+        $this->actingAs(User::factory()->manager()->create())->get(route('admin.dashboard'))
+            ->assertSee('id="menu-sales"', false)
+            ->assertDontSee('id="menu-treasury"', false)
+            ->assertDontSee('id="menu-settings"', false);
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.dashboard'))
+            ->assertSee('id="menu-treasury"', false)
+            ->assertSee('id="menu-settings"', false);
+    }
+
     public function test_disabled_users_cannot_sign_in(): void
     {
         $user = User::factory()->create(['is_active' => false]);

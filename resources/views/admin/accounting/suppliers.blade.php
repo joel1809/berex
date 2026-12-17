@@ -1,5 +1,5 @@
 <x-layouts.app title="Dettes fournisseurs">
-  <x-page-head title="Dettes fournisseurs" :breadcrumbs="['Comptabilité', 'Dettes fournisseurs']">
+  <x-page-head title="Dettes fournisseurs" :breadcrumbs="['Trésorerie', 'Dettes fournisseurs']">
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#supplierPaymentModal"><i class="bi bi-cash-coin me-1"></i>Payer un fournisseur</button>
   </x-page-head>
 

@@ -57,7 +57,7 @@
             </a>
             <a class="dropdown-item menu-item" href="{{ route('admin.customers.create') }}">
               <span class="menu-icon mi-violet"><i class="bi bi-hospital"></i></span>
-              <span class="menu-text"><span class="menu-title">Client</span><span class="menu-sub">Clinique ou particulier</span></span>
+              <span class="menu-text"><span class="menu-title">Client</span><span class="menu-sub">Centre de santé, médecin ou particulier</span></span>
             </a>
           </div>
         </div>

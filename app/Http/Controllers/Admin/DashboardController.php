@@ -33,6 +33,11 @@ class DashboardController extends Controller
             ->groupBy('status')
             ->pluck('aggregate', 'status');
 
+        $customersByType = Customer::query()
+            ->selectRaw('type, count(*) as aggregate')
+            ->groupBy('type')
+            ->pluck('aggregate', 'type');
+
         $monthStart = now()->startOfMonth();
         $yearStart = now()->startOfYear();
 
@@ -50,8 +55,14 @@ class DashboardController extends Controller
                 'yearCollected' => $report->collected($yearStart, now()),
                 'outstanding' => $report->outstanding(),
                 'openArrivals' => Arrival::query()->open()->count(),
-                'clinics' => Customer::query()->where('type', CustomerType::Clinic)->count(),
-                'individuals' => Customer::query()->where('type', CustomerType::Individual)->count(),
+                'customers' => (int) $customersByType->sum(),
+                'customersByType' => collect(CustomerType::cases())
+                    ->map(function (CustomerType $type) use ($customersByType): string {
+                        $count = (int) ($customersByType[$type->value] ?? 0);
+
+                        return $count.' '.mb_strtolower($count > 1 ? $type->pluralLabel() : $type->label());
+                    })
+                    ->implode(' · '),
             ],
             'salesByMonth' => $salesByMonth,
             'ordersByStatus' => collect(OrderStatus::cases())->map(fn (OrderStatus $status): array => [

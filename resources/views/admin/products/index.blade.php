@@ -1,5 +1,5 @@
 <x-layouts.app title="Produits">
-  <x-page-head title="Produits" :breadcrumbs="['Catalogue', 'Produits']">
+  <x-page-head title="Produits" :breadcrumbs="['Gestion produits', 'Produits']">
     <a href="{{ route('admin.stock.entries.create') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-arrow-in-down me-1"></i>Réception</a>
     <a href="{{ route('admin.products.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Nouveau produit</a>
   </x-page-head>

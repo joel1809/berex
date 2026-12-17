@@ -1,7 +1,8 @@
 <x-layouts.app title="Clients">
   <x-page-head title="Clients" :breadcrumbs="['Clients']">
     <a href="{{ route('admin.customers.create', ['type' => 'particulier']) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-person-plus me-1"></i>Particulier</a>
-    <a href="{{ route('admin.customers.create', ['type' => 'clinique']) }}" class="btn btn-primary btn-sm"><i class="bi bi-hospital me-1"></i>Clinique</a>
+    <a href="{{ route('admin.customers.create', ['type' => 'medecin']) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-heart-pulse me-1"></i>Médecin</a>
+    <a href="{{ route('admin.customers.create', ['type' => 'clinique']) }}" class="btn btn-primary btn-sm"><i class="bi bi-hospital me-1"></i>Centre de santé</a>
   </x-page-head>
 
   <div class="card">
@@ -9,7 +10,7 @@
       <select name="type" class="form-select form-select-sm w-auto" aria-label="Type de client">
         <option value="">Tous les clients</option>
         @foreach ($types as $type)
-          <option value="{{ $type->value }}" @selected(request('type') === $type->value)>{{ $type->label() }}s</option>
+          <option value="{{ $type->value }}" @selected(request('type') === $type->value)>{{ $type->pluralLabel() }}</option>
         @endforeach
       </select>
     </x-filter-bar>

@@ -44,7 +44,7 @@
       <div class="card-title-row">
         <div>
           <h2>Demandeurs</h2>
-          <div class="cell-sub">{{ $customer->isClinic() ? 'Personnes de la clinique qui passent les commandes (sans accès à l\'application).' : 'Personnes qui peuvent commander pour ce client (facultatif).' }}</div>
+          <div class="cell-sub">{{ $customer->isClinic() ? 'Personnes du centre de santé qui passent les commandes (sans accès à l\'application).' : 'Personnes qui peuvent commander pour ce client (facultatif).' }}</div>
         </div>
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#contact-new"><i class="bi bi-person-plus me-1"></i>Ajouter un demandeur</button>
       </div>

@@ -19,7 +19,7 @@
     </a>
     <a href="{{ route('admin.orders.create') }}" class="qa-tile qa-info">
       <span class="qa-icon"><i class="bi bi-cart-plus"></i></span>
-      <span class="qa-text"><span class="qa-title">Saisir une commande</span><span class="qa-sub">Pour une clinique ou un particulier</span></span>
+      <span class="qa-text"><span class="qa-title">Saisir une commande</span><span class="qa-sub">Pour un centre de santé, un médecin ou un particulier</span></span>
       <i class="bi bi-arrow-right qa-arrow"></i>
     </a>
     <a href="{{ route('admin.stock.batches', ['expiry' => 'soon']) }}" class="qa-tile qa-warning">
@@ -29,7 +29,7 @@
     </a>
     <a href="{{ route('admin.customers.create') }}" class="qa-tile qa-violet">
       <span class="qa-icon"><i class="bi bi-hospital"></i></span>
-      <span class="qa-text"><span class="qa-title">Nouveau client</span><span class="qa-sub">Clinique ou particulier</span></span>
+      <span class="qa-text"><span class="qa-title">Nouveau client</span><span class="qa-sub">Centre de santé, médecin ou particulier</span></span>
       <i class="bi bi-arrow-right qa-arrow"></i>
     </a>
   </section>
@@ -44,7 +44,7 @@
   <section class="row g-3 mb-4" aria-label="Indicateurs clés">
     <x-kpi icon="bi-hourglass" label="Commandes en attente" :value="$stats['pendingOrders']" meta="À valider" :href="route('admin.orders.index', ['status' => 'en_attente'])" />
     <x-kpi icon="bi-truck" label="Arrivages en cours" :value="$stats['openArrivals']" meta="Pas encore entièrement vendus" :href="route('admin.arrivals.index')" />
-    <x-kpi icon="bi-people" label="Clients" :value="$stats['clinics'] + $stats['individuals']" :meta="$stats['clinics'].' cliniques · '.$stats['individuals'].' particuliers'" :href="route('admin.customers.index')" />
+    <x-kpi icon="bi-people" label="Clients" :value="$stats['customers']" :meta="$stats['customersByType']" :href="route('admin.customers.index')" />
     <x-kpi icon="bi-capsule" label="Produits actifs" :value="$stats['products']" meta="Au catalogue" :href="route('admin.products.index')" />
     <x-kpi icon="bi-exclamation-triangle" label="Stock faible / rupture" :value="$stats['lowStock']" meta="Sous le seuil d'alerte" :href="route('admin.products.index', ['stock' => 'low'])" />
     <x-kpi icon="bi-calendar-x" label="Lots à surveiller" :value="$stats['expiringBatches']" :meta="'Périmés ou < '.\App\Models\StockBatch::EXPIRY_WARNING_DAYS.' jours'" :href="route('admin.stock.batches', ['expiry' => 'soon'])" />

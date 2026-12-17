@@ -6,7 +6,7 @@
 @endphp
 <x-layouts.app :title="$title">
   <x-page-head :title="$title"
-    :breadcrumbs="['Comptabilité', 'Dépenses & recettes' => route('admin.accounting.entries.index'), $editing ? 'Modifier' : 'Nouvelle']" />
+    :breadcrumbs="['Trésorerie', 'Dépenses & recettes' => route('admin.accounting.entries.index'), $editing ? 'Modifier' : 'Nouvelle']" />
 
   <x-form-errors />
 

@@ -1,5 +1,5 @@
 <x-layouts.app title="Réglages">
-  <x-page-head title="Réglages" :breadcrumbs="['Réglages']" />
+  <x-page-head title="Réglages" :breadcrumbs="['Paramétrage', 'Réglages']" />
 
   <x-form-errors />
 
