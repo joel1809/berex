@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\CashEntryCategory;
+use App\Exceptions\BusinessRuleException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ExpenseTypeRequest;
+use App\Models\ExpenseType;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+/**
+ * Types of charges offered when recording an expense ("Paramétrage > Type de charges").
+ */
+class ExpenseTypeController extends Controller
+{
+    public function index(): View
+    {
+        return view('admin.expense-types.index', [
+            'expenseTypes' => ExpenseType::query()
+                ->withCount('cashEntries')
+                ->withSum('cashEntries', 'amount')
+                ->orderByDesc('is_active')
+                ->orderBy('name')
+                ->get(),
+            'categories' => CashEntryCategory::expenses(),
+        ]);
+    }
+
+    public function store(ExpenseTypeRequest $request): RedirectResponse
+    {
+        ExpenseType::create($request->validated());
+
+        return back()->with('success', 'Type de charges ajouté.');
+    }
+
+    /**
+     * A new accounting nature also applies to the expenses already recorded with this type.
+     */
+    public function update(ExpenseTypeRequest $request, ExpenseType $expenseType): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $expenseType): void {
+            $expenseType->update($request->validated());
+
+            if ($expenseType->wasChanged('category')) {
+                $expenseType->cashEntries()->update(['category' => $expenseType->category]);
+            }
+        });
+
+        return back()->with('success', 'Type de charges modifié.');
+    }
+
+    public function destroy(ExpenseType $expenseType): RedirectResponse
+    {
+        if ($expenseType->cashEntries()->exists()) {
+            throw new BusinessRuleException('Ce type de charges est utilisé par des dépenses : désactivez-le plutôt que de le supprimer.');
+        }
+
+        $expenseType->delete();
+
+        return back()->with('success', 'Type de charges supprimé.');
+    }
+}

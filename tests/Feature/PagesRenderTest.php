@@ -57,6 +57,9 @@ class PagesRenderTest extends TestCase
             route('admin.accounting.treasury'), route('admin.accounting.treasury', ['compte' => 'banque', 'du' => today()->subYear()->toDateString()]),
             route('admin.accounting.entries.index'), route('admin.accounting.entries.create'), route('admin.accounting.entries.create', ['type' => 'recette']),
             route('admin.accounting.entries.edit', CashEntry::first()), route('admin.accounting.suppliers'),
+            route('admin.accounting.entries.edit', CashEntry::whereNotNull('expense_type_id')->first()),
+            route('admin.accounting.entries.index', ['type' => 'depense']), route('admin.accounting.entries.index', ['type' => 'recette']),
+            route('admin.expense-types.index'), route('admin.beneficiaries.index'),
             route('admin.accounting.income-statement'), route('admin.accounting.income-statement', ['du' => today()->startOfYear()->toDateString(), 'au' => today()->toDateString()]),
         ];
 

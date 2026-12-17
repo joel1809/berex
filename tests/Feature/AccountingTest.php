@@ -6,9 +6,11 @@ use App\Enums\CashEntryCategory;
 use App\Enums\TreasuryAccount;
 use App\Models\Arrival;
 use App\Models\ArrivalExpense;
+use App\Models\Beneficiary;
 use App\Models\CashEntry;
 use App\Models\CashTransfer;
 use App\Models\Customer;
+use App\Models\ExpenseType;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\StockBatch;
@@ -168,27 +170,72 @@ class AccountingTest extends TestCase
     public function test_administrators_record_edit_and_delete_expenses(): void
     {
         $admin = User::factory()->admin()->create();
+        $rent = ExpenseType::factory()->create(['name' => 'Loyer du magasin', 'category' => CashEntryCategory::Rent]);
+        $landlord = Beneficiary::factory()->create(['name' => 'Propriétaire Magasin']);
 
-        $this->actingAs($admin)->post(route('admin.accounting.entries.store'), ['category' => 'inconnue', 'account' => 'caisse', 'label' => '', 'amount' => 0, 'entry_date' => today()->addDay()->toDateString()])
-            ->assertSessionHasErrors(['category', 'label', 'amount', 'entry_date']);
+        $this->actingAs($admin)->post(route('admin.accounting.entries.store'), ['kind' => 'depense', 'expense_type_id' => 999, 'account' => 'caisse', 'label' => '', 'amount' => 0, 'entry_date' => today()->addDay()->toDateString()])
+            ->assertSessionHasErrors(['expense_type_id', 'label', 'amount', 'entry_date']);
 
         $this->actingAs($admin)->post(route('admin.accounting.entries.store'), [
-            'category' => 'loyer', 'account' => 'banque', 'label' => 'Loyer de mai', 'amount' => 150000, 'entry_date' => today()->toDateString(),
-        ])->assertRedirect(route('admin.accounting.entries.index'));
+            'kind' => 'depense', 'expense_type_id' => $rent->id, 'beneficiary_id' => $landlord->id,
+            'account' => 'banque', 'label' => 'Loyer de mai', 'amount' => 150000, 'entry_date' => today()->toDateString(),
+        ])->assertRedirect(route('admin.accounting.entries.index', ['type' => 'depense']));
 
         $entry = CashEntry::query()->sole();
         $this->assertSame(CashEntryCategory::Rent, $entry->category);
+        $this->assertTrue($entry->expenseType->is($rent));
+        $this->assertTrue($entry->beneficiary->is($landlord));
         $this->assertSame($admin->id, $entry->recorded_by);
 
-        $this->actingAs($admin)->get(route('admin.accounting.entries.index'))->assertOk()->assertSee('Loyer de mai');
+        $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'depense']))->assertOk()
+            ->assertSee('<title>Mes dépenses |', false)->assertSee('Loyer de mai')->assertSee('Propriétaire Magasin');
         $this->actingAs($admin)->get(route('admin.accounting.entries.edit', $entry))->assertOk();
         $this->actingAs($admin)->put(route('admin.accounting.entries.update', $entry), [
-            'category' => 'loyer', 'account' => 'caisse', 'label' => 'Loyer de mai', 'amount' => 160000, 'entry_date' => today()->toDateString(),
+            'kind' => 'depense', 'expense_type_id' => $rent->id, 'beneficiary_id' => '',
+            'account' => 'caisse', 'label' => 'Loyer de mai', 'amount' => 160000, 'entry_date' => today()->toDateString(),
         ])->assertSessionHas('success');
-        $this->assertSame('160000.00', $entry->refresh()->amount);
+        $entry->refresh();
+        $this->assertSame('160000.00', $entry->amount);
+        $this->assertNull($entry->beneficiary_id);
 
         $this->actingAs($admin)->delete(route('admin.accounting.entries.destroy', $entry))->assertSessionHas('success');
         $this->assertModelMissing($entry);
+    }
+
+    public function test_a_receipt_takes_an_income_category_and_no_type_of_charges(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $expenseType = ExpenseType::factory()->create();
+        $receipt = ['kind' => 'recette', 'account' => 'caisse', 'label' => 'Apport', 'amount' => 50000, 'entry_date' => today()->toDateString()];
+
+        $this->actingAs($admin)->post(route('admin.accounting.entries.store'), [...$receipt, 'category' => 'loyer'])
+            ->assertSessionHasErrors('category');
+
+        $this->actingAs($admin)->post(route('admin.accounting.entries.store'), [...$receipt, 'category' => 'apport', 'expense_type_id' => $expenseType->id])
+            ->assertRedirect(route('admin.accounting.entries.index', ['type' => 'recette']));
+
+        $entry = CashEntry::query()->sole();
+        $this->assertSame(CashEntryCategory::OwnerContribution, $entry->category);
+        $this->assertNull($entry->expense_type_id);
+    }
+
+    public function test_expenses_are_listed_apart_from_receipts_and_filtered_by_type_and_beneficiary(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $salaries = ExpenseType::factory()->create(['category' => CashEntryCategory::Salaries]);
+        $isaac = Beneficiary::factory()->create(['name' => 'Isaac']);
+        CashEntry::factory()->create(['label' => 'Salaire Isaac', 'category' => CashEntryCategory::Salaries, 'expense_type_id' => $salaries->id, 'beneficiary_id' => $isaac->id]);
+        CashEntry::factory()->create(['label' => 'Loyer de juin']);
+        CashEntry::factory()->income()->create(['label' => 'Apport de juin']);
+
+        $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'depense']))
+            ->assertSee('Salaire Isaac')->assertSee('Loyer de juin')->assertDontSee('Apport de juin');
+        $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'recette']))
+            ->assertSee('<title>Entrées de caisse |', false)->assertSee('Apport de juin')->assertDontSee('Loyer de juin');
+        $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'depense', 'expense_type' => $salaries->id]))
+            ->assertSee('Salaire Isaac')->assertDontSee('Loyer de juin');
+        $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'depense', 'beneficiary' => $isaac->id]))
+            ->assertSee('Salaire Isaac')->assertDontSee('Loyer de juin');
     }
 
     public function test_a_transfer_must_go_to_another_account(): void

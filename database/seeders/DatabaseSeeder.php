@@ -6,9 +6,11 @@ use App\Enums\CashEntryCategory;
 use App\Enums\ProductType;
 use App\Enums\TreasuryAccount;
 use App\Models\Arrival;
+use App\Models\Beneficiary;
 use App\Models\CashEntry;
 use App\Models\CashTransfer;
 use App\Models\Category;
+use App\Models\ExpenseType;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Supplier;
@@ -24,7 +26,7 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Demo staff, a Sony ultrasound consumables catalogue, arrivals, lots and accounting, plus the real customers (see CustomerSeeder).
+     * Demo staff, a Sony ultrasound consumables catalogue, arrivals, lots and accounting, plus the real customers, types of charges and beneficiaries of the previous application.
      * No order is seeded. Staff accounts use the password "password"; customers have no account.
      */
     public function run(StockService $stockService, ArrivalService $arrivalService, SupplierAccountService $supplierAccountService): void
@@ -66,7 +68,7 @@ class DatabaseSeeder extends Seeder
             'received_at' => today()->subYear()->toDateString(),
         ], $manager);
 
-        $this->call(CustomerSeeder::class);
+        $this->call([CustomerSeeder::class, ExpenseTypeSeeder::class, BeneficiarySeeder::class]);
 
         $secondArrival = $arrivalService->create([
             'supplier_id' => $suppliers->last()->id,
@@ -104,13 +106,18 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
+        $rent = ExpenseType::query()->where('name', 'Loyer du magasin')->sole();
+        $salaries = ExpenseType::query()->where('name', 'Salaires')->sole();
+        $charges = ExpenseType::query()->where('name', 'Charges')->sole();
+        $landlord = Beneficiary::query()->where('name', 'Propriétaire Magasin')->sole();
+
         foreach (range(3, 0) as $monthsAgo) {
             $month = today()->subMonths($monthsAgo)->startOfMonth();
             $label = $month->translatedFormat('F Y');
 
-            CashEntry::create(['category' => CashEntryCategory::Rent, 'account' => TreasuryAccount::Bank, 'label' => "Loyer du magasin — {$label}", 'amount' => 150000, 'entry_date' => $month->copy()->addDays(4)->toDateString(), 'recorded_by' => $admin->id]);
-            CashEntry::create(['category' => CashEntryCategory::Salaries, 'account' => TreasuryAccount::Bank, 'label' => "Salaires — {$label}", 'amount' => 420000, 'entry_date' => min($month->copy()->addDays(27), today())->toDateString(), 'recorded_by' => $admin->id]);
-            CashEntry::create(['category' => CashEntryCategory::Utilities, 'account' => TreasuryAccount::MobileMoney, 'label' => "Facture d'électricité — {$label}", 'amount' => 35000, 'entry_date' => $month->copy()->addDays(9)->toDateString(), 'recorded_by' => $admin->id]);
+            CashEntry::create(['category' => $rent->category, 'expense_type_id' => $rent->id, 'beneficiary_id' => $landlord->id, 'account' => TreasuryAccount::Bank, 'label' => "Loyer du magasin — {$label}", 'amount' => 150000, 'entry_date' => $month->copy()->addDays(4)->toDateString(), 'recorded_by' => $admin->id]);
+            CashEntry::create(['category' => $salaries->category, 'expense_type_id' => $salaries->id, 'account' => TreasuryAccount::Bank, 'label' => "Salaires — {$label}", 'amount' => 420000, 'entry_date' => min($month->copy()->addDays(27), today())->toDateString(), 'recorded_by' => $admin->id]);
+            CashEntry::create(['category' => $charges->category, 'expense_type_id' => $charges->id, 'account' => TreasuryAccount::MobileMoney, 'label' => "Facture d'électricité — {$label}", 'amount' => 35000, 'entry_date' => $month->copy()->addDays(9)->toDateString(), 'recorded_by' => $admin->id]);
         }
 
         CashTransfer::create([

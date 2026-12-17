@@ -33,16 +33,27 @@ class AccessControlTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())->get(route('admin.users.index'))->assertOk();
     }
 
-    public function test_only_administrators_see_the_treasury_and_settings_menus(): void
+    public function test_only_administrators_see_the_accounting_and_administration_entries_of_the_menu(): void
     {
-        $this->actingAs(User::factory()->manager()->create())->get(route('admin.dashboard'))
-            ->assertSee('id="menu-sales"', false)
-            ->assertDontSee('id="menu-treasury"', false)
-            ->assertDontSee('id="menu-settings"', false);
+        $adminOnlyUrls = [
+            route('admin.accounting.entries.index', ['type' => 'depense']),
+            route('admin.accounting.treasury'),
+            route('admin.expense-types.index'),
+            route('admin.beneficiaries.index'),
+            route('admin.users.index'),
+        ];
 
-        $this->actingAs(User::factory()->admin()->create())->get(route('admin.dashboard'))
-            ->assertSee('id="menu-treasury"', false)
-            ->assertSee('id="menu-settings"', false);
+        $managerPage = $this->actingAs(User::factory()->manager()->create())->get(route('admin.dashboard'))
+            ->assertSee(route('admin.suppliers.index'), false)
+            ->assertSee('>Dashboard</a>', false);
+        foreach ($adminOnlyUrls as $url) {
+            $managerPage->assertDontSee('href="'.$url.'"', false);
+        }
+
+        $adminPage = $this->actingAs(User::factory()->admin()->create())->get(route('admin.dashboard'));
+        foreach ($adminOnlyUrls as $url) {
+            $adminPage->assertSee('href="'.$url.'"', false);
+        }
     }
 
     public function test_disabled_users_cannot_sign_in(): void

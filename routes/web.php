@@ -84,6 +84,13 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function (): void {
             Route::get('resultat', Admin\IncomeStatementController::class)->name('income-statement');
         });
 
+        Route::prefix('parametrage')->middleware('role:admin')->group(function (): void {
+            Route::resource('types-de-charges', Admin\ExpenseTypeController::class)
+                ->only(['index', 'store', 'update', 'destroy'])->parameters(['types-de-charges' => 'expenseType'])->names('expense-types');
+            Route::resource('beneficiaires', Admin\BeneficiaryController::class)
+                ->only(['index', 'store', 'update', 'destroy'])->parameters(['beneficiaires' => 'beneficiary'])->names('beneficiaries');
+        });
+
         Route::get('reglages', [Admin\SettingController::class, 'edit'])->name('settings.edit')->middleware('role:admin');
         Route::put('reglages', [Admin\SettingController::class, 'update'])->name('settings.update')->middleware('role:admin');
 

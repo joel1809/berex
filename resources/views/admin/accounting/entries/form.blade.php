@@ -2,23 +2,35 @@
     $editing = $entry->exists;
     $noun = $isIncome ? 'recette' : 'dépense';
     $title = $editing ? 'Modifier la '.$noun : 'Nouvelle '.$noun;
-    $categories = $isIncome ? \App\Enums\CashEntryCategory::incomes() : \App\Enums\CashEntryCategory::expenses();
+    $listUrl = route('admin.accounting.entries.index', ['type' => $isIncome ? 'recette' : 'depense']);
 @endphp
 <x-layouts.app :title="$title">
   <x-page-head :title="$title"
-    :breadcrumbs="['Trésorerie', 'Dépenses & recettes' => route('admin.accounting.entries.index'), $editing ? 'Modifier' : 'Nouvelle']" />
+    :breadcrumbs="['Trésorerie', ($isIncome ? 'Entrées de caisse' : 'Mes dépenses') => $listUrl, $editing ? 'Modifier' : 'Nouvelle']" />
 
   <x-form-errors />
 
   <form method="POST" action="{{ $editing ? route('admin.accounting.entries.update', $entry) : route('admin.accounting.entries.store') }}">
     @csrf
     @if ($editing) @method('PUT') @endif
+    <input type="hidden" name="kind" value="{{ $isIncome ? 'recette' : 'depense' }}">
 
     <section class="card card-pad mb-3">
       <div class="row g-3">
-        <div class="col-md-6">
-          <x-select name="category" label="Catégorie" :value="$entry->category" :options="collect($categories)->mapWithKeys(fn ($category) => [$category->value => $category->label()])" placeholder="Choisir..." required />
-        </div>
+        @if ($isIncome)
+          <div class="col-md-6">
+            <x-select name="category" label="Catégorie" :value="$entry->category" :options="collect(\App\Enums\CashEntryCategory::incomes())->mapWithKeys(fn ($category) => [$category->value => $category->label()])" placeholder="Choisir..." required />
+          </div>
+        @else
+          <div class="col-md-6">
+            <x-select name="expense_type_id" label="Type de charges" :value="$entry->expense_type_id" :options="$expenseTypes->pluck('name', 'id')" placeholder="Choisir..." required />
+            <a href="{{ route('admin.expense-types.index') }}" class="small">Gérer les types de charges</a>
+          </div>
+          <div class="col-md-6">
+            <x-select name="beneficiary_id" label="Bénéficiaire" :value="$entry->beneficiary_id" :options="$beneficiaries->pluck('name', 'id')" placeholder="Aucun" />
+            <a href="{{ route('admin.beneficiaries.index') }}" class="small">Gérer les bénéficiaires</a>
+          </div>
+        @endif
         <div class="col-md-6"><x-select name="account" :label="$isIncome ? 'Reçu sur' : 'Payé depuis'" :value="$entry->account" :options="\App\Enums\TreasuryAccount::options()" required /></div>
         <div class="col-md-6"><x-input name="label" label="Libellé" :value="$entry->label" :placeholder="$isIncome ? 'Apport en capital...' : 'Loyer du mois de mars...'" required /></div>
         <div class="col-md-3"><x-input name="amount" type="number" step="0.01" min="0.01" label="Montant ({{ config('berex.currency') }})" :value="$entry->amount" required /></div>
@@ -28,7 +40,7 @@
     </section>
 
     <div class="form-actions">
-      <a href="{{ route('admin.accounting.entries.index') }}" class="btn btn-outline-secondary">Annuler</a>
+      <a href="{{ $listUrl }}" class="btn btn-outline-secondary">Annuler</a>
       <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
     </div>
   </form>

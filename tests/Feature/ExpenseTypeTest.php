@@ -1,0 +1,94 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\CashEntryCategory;
+use App\Models\CashEntry;
+use App\Models\ExpenseType;
+use App\Models\User;
+use Database\Seeders\ExpenseTypeSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ExpenseTypeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_only_administrators_manage_types_of_charges(): void
+    {
+        $manager = User::factory()->manager()->create();
+
+        $this->actingAs($manager)->get(route('admin.expense-types.index'))->assertForbidden();
+        $this->actingAs($manager)->post(route('admin.expense-types.store'), ['name' => 'Internet', 'category' => 'telephone_internet'])->assertForbidden();
+        $this->assertDatabaseCount('expense_types', 0);
+    }
+
+    public function test_administrators_add_a_type_of_charges_with_its_accounting_nature(): void
+    {
+        $admin = User::factory()->admin()->create();
+        ExpenseType::factory()->create(['name' => 'Salaires']);
+
+        $this->actingAs($admin)->post(route('admin.expense-types.store'), ['name' => 'Salaires', 'category' => 'apport'])
+            ->assertSessionHasErrors(['name', 'category']);
+
+        $this->actingAs($admin)->post(route('admin.expense-types.store'), ['name' => 'Internet', 'category' => 'telephone_internet'])
+            ->assertSessionHas('success');
+
+        $expenseType = ExpenseType::query()->where('name', 'Internet')->sole();
+        $this->assertSame(CashEntryCategory::Telecom, $expenseType->category);
+        $this->assertTrue($expenseType->is_active);
+        $this->actingAs($admin)->get(route('admin.expense-types.index'))->assertOk()->assertSee('Internet');
+    }
+
+    public function test_a_new_nature_applies_to_the_expenses_already_recorded(): void
+    {
+        $expenseType = ExpenseType::factory()->create(['category' => CashEntryCategory::OtherExpense]);
+        $entry = CashEntry::factory()->create(['category' => CashEntryCategory::OtherExpense, 'expense_type_id' => $expenseType->id]);
+        $otherEntry = CashEntry::factory()->create(['category' => CashEntryCategory::OtherExpense]);
+
+        $this->actingAs(User::factory()->admin()->create())->put(route('admin.expense-types.update', $expenseType), [
+            'name' => $expenseType->name, 'category' => 'retrait_exploitant', 'is_active' => '0',
+        ])->assertSessionHas('success');
+
+        $this->assertFalse($expenseType->refresh()->is_active);
+        $this->assertSame(CashEntryCategory::OwnerWithdrawal, $entry->refresh()->category);
+        $this->assertSame(CashEntryCategory::OtherExpense, $otherEntry->refresh()->category);
+    }
+
+    public function test_a_type_used_by_expenses_cannot_be_deleted(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $usedType = ExpenseType::factory()->create();
+        CashEntry::factory()->create(['expense_type_id' => $usedType->id]);
+        $unusedType = ExpenseType::factory()->create();
+
+        $this->actingAs($admin)->delete(route('admin.expense-types.destroy', $usedType))->assertSessionHas('error');
+        $this->actingAs($admin)->delete(route('admin.expense-types.destroy', $unusedType))->assertSessionHas('success');
+
+        $this->assertModelExists($usedType);
+        $this->assertModelMissing($unusedType);
+    }
+
+    public function test_a_disabled_type_is_no_longer_offered_but_stays_on_its_expenses(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $disabledType = ExpenseType::factory()->inactive()->create(['name' => 'Ancien abonnement']);
+        $entry = CashEntry::factory()->create(['expense_type_id' => $disabledType->id]);
+
+        $this->actingAs($admin)->get(route('admin.accounting.entries.create'))->assertOk()->assertDontSee('Ancien abonnement');
+        $this->actingAs($admin)->get(route('admin.accounting.entries.edit', $entry))->assertOk()->assertSee('Ancien abonnement');
+    }
+
+    public function test_the_seeder_imports_the_types_of_charges_of_the_previous_application(): void
+    {
+        ExpenseType::factory()->create(['name' => 'Salaires', 'category' => CashEntryCategory::OtherExpense]);
+
+        $this->seed(ExpenseTypeSeeder::class);
+        $this->seed(ExpenseTypeSeeder::class);
+
+        $this->assertDatabaseCount('expense_types', 16);
+        $this->assertSame(CashEntryCategory::Rent, ExpenseType::query()->where('name', 'Loyer du magasin')->sole()->category);
+        $this->assertSame(CashEntryCategory::OwnerWithdrawal, ExpenseType::query()->where('name', 'Médicament papa')->sole()->category);
+        $this->assertSame(CashEntryCategory::OtherExpense, ExpenseType::query()->where('name', 'Salaires')->sole()->category);
+    }
+}
