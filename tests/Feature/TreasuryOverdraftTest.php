@@ -119,13 +119,14 @@ class TreasuryOverdraftTest extends TestCase
     public function test_supplier_payments_and_arrival_expenses_need_money_on_the_account(): void
     {
         $arrival = Arrival::factory()->create(['supplier_id' => Supplier::factory()->create()->id]);
+        $customs = ExpenseType::factory()->create();
         $refusedForLackOfMoney = fn (string $message): bool => str_contains($message, 'Solde insuffisant');
 
         $this->actingAs($this->admin)->post(route('admin.accounting.supplier-payments.store'), [
             'arrival_id' => $arrival->id, 'account' => 'banque', 'amount' => 30000, 'paid_at' => today()->toDateString(),
         ])->assertSessionHas('error', $refusedForLackOfMoney);
         $this->actingAs($this->admin)->post(route('admin.arrivals.expenses.store', $arrival), [
-            'label' => 'Dédouanement', 'amount' => 18000, 'account' => 'banque', 'spent_at' => today()->toDateString(),
+            'expense_type_id' => $customs->id, 'amount' => 18000, 'account' => 'banque', 'spent_at' => today()->toDateString(),
         ])->assertSessionHas('error', $refusedForLackOfMoney);
 
         $this->deposit(TreasuryAccount::Bank, 50000, 1);
@@ -134,7 +135,7 @@ class TreasuryOverdraftTest extends TestCase
             'arrival_id' => $arrival->id, 'account' => 'banque', 'amount' => 30000, 'paid_at' => today()->toDateString(),
         ])->assertSessionHas('success');
         $this->actingAs($this->admin)->post(route('admin.arrivals.expenses.store', $arrival), [
-            'label' => 'Dédouanement', 'amount' => 18000, 'account' => 'banque', 'spent_at' => today()->toDateString(),
+            'expense_type_id' => $customs->id, 'amount' => 18000, 'account' => 'banque', 'spent_at' => today()->toDateString(),
         ])->assertSessionHas('success');
     }
 

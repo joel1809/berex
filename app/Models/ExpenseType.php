@@ -39,6 +39,27 @@ class ExpenseType extends Model
     }
 
     /**
+     * @return HasMany<ArrivalExpense, $this>
+     */
+    public function arrivalExpenses(): HasMany
+    {
+        return $this->hasMany(ArrivalExpense::class);
+    }
+
+    /**
+     * Types that can be charged to an arrival: active, and counting in the profit as arrival expenses always do.
+     *
+     * @param  Builder<ExpenseType>  $query
+     */
+    public function scopeChargeableToArrivals(Builder $query): void
+    {
+        $query->active()->whereIn('category', array_filter(
+            CashEntryCategory::expenses(),
+            fn (CashEntryCategory $category): bool => $category->affectsProfit(),
+        ));
+    }
+
+    /**
      * @param  Builder<ExpenseType>  $query
      */
     public function scopeActive(Builder $query): void

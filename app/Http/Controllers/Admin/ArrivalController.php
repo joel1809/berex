@@ -8,6 +8,7 @@ use App\Http\Requests\ArrivalExpenseRequest;
 use App\Http\Requests\ArrivalRequest;
 use App\Models\Arrival;
 use App\Models\ArrivalExpense;
+use App\Models\ExpenseType;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Services\ArrivalService;
@@ -70,12 +71,13 @@ class ArrivalController extends Controller
 
     public function show(Arrival $arrival): View
     {
-        $arrival->load(['supplier', 'createdBy', 'batches.product', 'expenses', 'supplierPayments.recordedBy']);
+        $arrival->load(['supplier', 'createdBy', 'batches.product', 'expenses.expenseType', 'supplierPayments.recordedBy']);
 
         return view('admin.arrivals.show', [
             'arrival' => $arrival,
             'summary' => $this->arrivalService->summary($arrival),
             'customerOrders' => $this->arrivalService->customerOrders($arrival),
+            'expenseTypes' => ExpenseType::query()->chargeableToArrivals()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -103,19 +105,19 @@ class ArrivalController extends Controller
 
     public function storeExpense(ArrivalExpenseRequest $request, Arrival $arrival, TreasuryService $treasury): RedirectResponse
     {
-        $data = $request->validated();
+        $data = $request->expenseAttributes();
         $treasury->withoutOverdraft(
             [[TreasuryAccount::from($data['account']), $data['spent_at']]],
             fn (): ArrivalExpense => $arrival->expenses()->create($data),
         );
 
-        return back()->with('success', 'Dépense ajoutée.');
+        return back()->with('success', 'Charge ajoutée.');
     }
 
     public function destroyExpense(Arrival $arrival, ArrivalExpense $expense): RedirectResponse
     {
         $expense->delete();
 
-        return back()->with('success', 'Dépense supprimée.');
+        return back()->with('success', 'Charge supprimée.');
     }
 }

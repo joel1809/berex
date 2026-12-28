@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CashEntryCategory;
+use App\Models\ArrivalExpense;
 use App\Models\CashEntry;
 use App\Models\ExpenseType;
 use App\Models\User;
@@ -67,6 +68,20 @@ class ExpenseTypeTest extends TestCase
 
         $this->assertModelExists($usedType);
         $this->assertModelMissing($unusedType);
+    }
+
+    public function test_a_type_used_by_an_arrival_cannot_be_deleted_nor_leave_the_profit(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $usedType = ExpenseType::factory()->create(['category' => CashEntryCategory::Transport]);
+        ArrivalExpense::factory()->create(['expense_type_id' => $usedType->id]);
+
+        $this->actingAs($admin)->get(route('admin.expense-types.index'))->assertOk()->assertSee('dont 1 sur arrivage');
+        $this->actingAs($admin)->delete(route('admin.expense-types.destroy', $usedType))->assertSessionHas('error');
+        $this->actingAs($admin)->put(route('admin.expense-types.update', $usedType), ['name' => $usedType->name, 'category' => 'retrait_exploitant'])
+            ->assertSessionHas('error');
+
+        $this->assertSame(CashEntryCategory::Transport, $usedType->refresh()->category);
     }
 
     public function test_a_disabled_type_is_no_longer_offered_but_stays_on_its_expenses(): void

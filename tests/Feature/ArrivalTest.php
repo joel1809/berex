@@ -8,6 +8,7 @@ use App\Models\Arrival;
 use App\Models\ArrivalExpense;
 use App\Models\CashEntry;
 use App\Models\Customer;
+use App\Models\ExpenseType;
 use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\Supplier;
@@ -303,19 +304,64 @@ class ArrivalTest extends TestCase
     {
         $manager = User::factory()->manager()->create();
         $arrival = Arrival::factory()->create();
+        $customs = ExpenseType::factory()->create(['name' => 'Impôts & taxes', 'category' => CashEntryCategory::Taxes]);
         CashEntry::factory()->income(CashEntryCategory::OpeningBalance)->create(['account' => TreasuryAccount::Bank, 'amount' => 500000, 'entry_date' => today()->subMonth()]);
 
-        $this->actingAs($manager)->post(route('admin.arrivals.expenses.store', $arrival), ['label' => '', 'amount' => 0, 'spent_at' => today()->toDateString()])
-            ->assertSessionHasErrors(['label', 'amount']);
+        $this->actingAs($manager)->post(route('admin.arrivals.expenses.store', $arrival), ['expense_type_id' => '', 'amount' => 0, 'spent_at' => today()->toDateString()])
+            ->assertSessionHasErrors(['expense_type_id', 'amount']);
 
-        $this->actingAs($manager)->post(route('admin.arrivals.expenses.store', $arrival), ['label' => 'Dédouanement', 'amount' => 180000, 'account' => 'banque', 'spent_at' => today()->toDateString()])
+        $this->actingAs($manager)->post(route('admin.arrivals.expenses.store', $arrival), ['expense_type_id' => $customs->id, 'label' => 'Dédouanement', 'amount' => 180000, 'account' => 'banque', 'spent_at' => today()->toDateString()])
             ->assertSessionHas('success');
         $expense = $arrival->expenses()->sole();
+        $this->assertTrue($expense->expenseType->is($customs));
+        $this->assertSame('Dédouanement', $expense->label);
         $this->assertSame('180000.00', $expense->amount);
         $this->assertSame(TreasuryAccount::Bank, $expense->account);
+        $this->actingAs($manager)->get(route('admin.arrivals.show', $arrival))->assertOk()
+            ->assertSeeInOrder(['Charges de l\'arrivage', 'Impôts & taxes', 'Dédouanement', 'Total des charges']);
 
         $this->actingAs($manager)->delete(route('admin.arrivals.expenses.destroy', [$arrival, $expense]))->assertSessionHas('success');
         $this->assertModelMissing($expense);
+    }
+
+    public function test_an_arrival_charge_without_detail_is_labelled_with_its_type(): void
+    {
+        $arrival = Arrival::factory()->create();
+        $transport = ExpenseType::factory()->create(['name' => 'Transport de marchandises', 'category' => CashEntryCategory::Transport]);
+        CashEntry::factory()->income(CashEntryCategory::OpeningBalance)->create(['account' => TreasuryAccount::Cash, 'amount' => 50000, 'entry_date' => today()->subMonth()]);
+
+        $this->actingAs(User::factory()->manager()->create())->post(route('admin.arrivals.expenses.store', $arrival), [
+            'expense_type_id' => $transport->id, 'label' => '', 'amount' => 25000, 'account' => 'caisse', 'spent_at' => today()->toDateString(),
+        ])->assertSessionHas('success');
+
+        $this->assertSame('Transport de marchandises', $arrival->expenses()->sole()->label);
+    }
+
+    public function test_only_active_types_counting_in_the_profit_can_be_charged_to_an_arrival(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $arrival = Arrival::factory()->create();
+        ExpenseType::factory()->create(['name' => 'Transport de marchandises', 'category' => CashEntryCategory::Transport]);
+        $disabledType = ExpenseType::factory()->inactive()->create(['name' => 'Ancien transitaire']);
+        $withdrawal = ExpenseType::factory()->create(['name' => 'Dotation parent', 'category' => CashEntryCategory::OwnerWithdrawal]);
+
+        $this->actingAs($manager)->get(route('admin.arrivals.show', $arrival))->assertOk()
+            ->assertSee('Transport de marchandises')->assertDontSee('Ancien transitaire')->assertDontSee('Dotation parent');
+
+        foreach ([$disabledType, $withdrawal] as $refusedType) {
+            $this->actingAs($manager)->post(route('admin.arrivals.expenses.store', $arrival), [
+                'expense_type_id' => $refusedType->id, 'amount' => 1000, 'account' => 'caisse', 'spent_at' => today()->toDateString(),
+            ])->assertSessionHasErrors('expense_type_id');
+        }
+        $this->assertDatabaseCount('arrival_expenses', 0);
+    }
+
+    public function test_an_expense_recorded_before_types_existed_still_shows_its_label(): void
+    {
+        $expense = ArrivalExpense::factory()->create(['expense_type_id' => null, 'label' => 'Manutention au port']);
+
+        $this->actingAs(User::factory()->manager()->create())->get(route('admin.arrivals.show', $expense->arrival))
+            ->assertOk()->assertSee('Manutention au port');
     }
 
     public function test_an_expense_cannot_be_removed_through_another_arrival(): void

@@ -102,7 +102,7 @@ class ArrivalService
         }
 
         if ($arrival->expenses()->exists() || $arrival->supplierPayments()->exists()) {
-            throw new BusinessRuleException('Cet arrivage a des dépenses ou des paiements fournisseur enregistrés : il ne peut pas être supprimé.');
+            throw new BusinessRuleException('Cet arrivage a des charges ou des paiements fournisseur enregistrés : il ne peut pas être supprimé.');
         }
 
         $arrival->delete();

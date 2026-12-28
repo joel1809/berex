@@ -9,7 +9,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['arrival_id', 'label', 'amount', 'account', 'spent_at'])]
+/**
+ * A charge tied to an arrival besides the goods themselves (transport, taxes...); it always counts in the cost of the arrival.
+ */
+#[Fillable(['arrival_id', 'expense_type_id', 'label', 'amount', 'account', 'spent_at'])]
 class ArrivalExpense extends Model
 {
     /** @use HasFactory<ArrivalExpenseFactory> */
@@ -33,5 +36,13 @@ class ArrivalExpense extends Model
     public function arrival(): BelongsTo
     {
         return $this->belongsTo(Arrival::class);
+    }
+
+    /**
+     * @return BelongsTo<ExpenseType, $this>
+     */
+    public function expenseType(): BelongsTo
+    {
+        return $this->belongsTo(ExpenseType::class);
     }
 }

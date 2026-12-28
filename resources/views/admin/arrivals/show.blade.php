@@ -23,7 +23,7 @@
   <section class="row g-3 mb-3" aria-label="Bilan de l'arrivage">
     <x-kpi icon="bi-box-seam" label="Quantité vendue" :value="number_format($summary['sold'], 0, ',', ' ').' / '.number_format($summary['received'], 0, ',', ' ')" :meta="number_format($summary['remaining'], 0, ',', ' ').' restant(s) en stock'" />
     <x-kpi icon="bi-cash-stack" label="Chiffre d'affaires" :value="\App\Support\Money::format($summary['revenue'])" meta="Ventes issues de cet arrivage" />
-    <x-kpi icon="bi-receipt" label="Coût total" :value="\App\Support\Money::format($summary['totalCost'])" :meta="'Achat '.\App\Support\Money::format($summary['purchaseCost']).' + dépenses '.\App\Support\Money::format($summary['expenses'])" />
+    <x-kpi icon="bi-receipt" label="Coût total" :value="\App\Support\Money::format($summary['totalCost'])" :meta="'Achat '.\App\Support\Money::format($summary['purchaseCost']).' + charges '.\App\Support\Money::format($summary['expenses'])" />
     <x-kpi icon="bi-graph-up-arrow" :label="$arrival->isArchived() ? 'Bénéfice' : 'Bénéfice à ce jour'" :value="\App\Support\Money::format($summary['profit'])"
       :tone="$summary['profit'] >= 0 ? 'success' : 'danger'" meta="Chiffre d'affaires − coût total" />
   </section>
@@ -104,20 +104,23 @@
   <div class="row g-3">
     <div class="col-xl-8">
       <section class="card">
-        <div class="card-pad pb-0"><div class="card-title-row"><h2>Dépenses</h2><span class="cell-sub">Transport, dédouanement, manutention...</span></div></div>
+        <div class="card-pad pb-0"><div class="card-title-row"><h2>Charges de l'arrivage</h2><span class="cell-sub">Transport, taxes, dédouanement...</span></div></div>
         @if ($arrival->expenses->isNotEmpty())
           <div class="table-responsive">
             <table class="table data-table mb-0">
-              <thead><tr><th>Date</th><th>Libellé</th><th>Payé depuis</th><th class="text-end">Montant</th><th></th></tr></thead>
+              <thead><tr><th>Date</th><th>Type de charges</th><th>Payé depuis</th><th class="text-end">Montant</th><th></th></tr></thead>
               <tbody>
                 @foreach ($arrival->expenses->sortBy('spent_at') as $expense)
                   <tr>
                     <td>{{ $expense->spent_at->format('d/m/Y') }}</td>
-                    <td>{{ $expense->label }}</td>
+                    <td>
+                      {{ $expense->expenseType?->name ?? $expense->label }}
+                      @if ($expense->expenseType && $expense->expenseType->name !== $expense->label)<div class="cell-sub">{{ $expense->label }}</div>@endif
+                    </td>
                     <td>{{ $expense->account->label() }}</td>
                     <td class="text-end fw-semibold">@money($expense->amount)</td>
                     <td class="text-end">
-                      <form method="POST" action="{{ route('admin.arrivals.expenses.destroy', [$arrival, $expense]) }}" data-confirm="Supprimer la dépense « {{ $expense->label }} » ?" data-confirm-class="btn-danger" data-confirm-label="Supprimer">
+                      <form method="POST" action="{{ route('admin.arrivals.expenses.destroy', [$arrival, $expense]) }}" data-confirm="Supprimer la charge « {{ $expense->label }} » ?" data-confirm-class="btn-danger" data-confirm-label="Supprimer">
                         @csrf @method('DELETE')
                         <button type="submit" class="icon-btn text-danger" aria-label="Supprimer" title="Supprimer"><i class="bi bi-trash"></i></button>
                       </form>
@@ -125,19 +128,21 @@
                   </tr>
                 @endforeach
               </tbody>
-              <tfoot><tr><th colspan="3" class="text-end">Total des dépenses</th><th class="text-end">@money($summary['expenses'])</th><th></th></tr></tfoot>
+              <tfoot><tr><th colspan="3" class="text-end">Total des charges</th><th class="text-end">@money($summary['expenses'])</th><th></th></tr></tfoot>
             </table>
           </div>
         @endif
         <form method="POST" action="{{ route('admin.arrivals.expenses.store', $arrival) }}" class="card-pad">
           @csrf
           <div class="row g-2 align-items-end">
-            <div class="col-md-4"><x-input name="label" label="Libellé" placeholder="Transport, dédouanement..." required /></div>
-            <div class="col-md-2"><x-input name="amount" type="number" step="{{ \App\Support\Money::step() }}" min="{{ \App\Support\Money::step() }}" label="Montant ({{ config('berex.currency') }})" required /></div>
-            <div class="col-md-2"><x-select name="account" label="Payé depuis" :options="\App\Enums\TreasuryAccount::options()" :value="\App\Enums\TreasuryAccount::Cash" required /></div>
-            <div class="col-md-2"><x-input name="spent_at" type="date" label="Date" :value="today()->toDateString()" :max="today()->toDateString()" required /></div>
-            <div class="col-md-2"><button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-plus-lg me-1"></i>Ajouter</button></div>
+            <div class="col-md-4"><x-select name="expense_type_id" label="Type de charges" :options="$expenseTypes->pluck('name', 'id')" placeholder="Choisir..." required /></div>
+            <div class="col-md-5"><x-input name="label" label="Précision" placeholder="Transitaire, n° de facture..." maxlength="255" /></div>
+            <div class="col-md-3"><x-input name="amount" type="number" step="{{ \App\Support\Money::step() }}" min="{{ \App\Support\Money::step() }}" label="Montant ({{ config('berex.currency') }})" required /></div>
+            <div class="col-md-4"><x-select name="account" label="Payé depuis" :options="\App\Enums\TreasuryAccount::options()" :value="\App\Enums\TreasuryAccount::Cash" required /></div>
+            <div class="col-md-5"><x-input name="spent_at" type="date" label="Date" :value="today()->toDateString()" :max="today()->toDateString()" required /></div>
+            <div class="col-md-3"><button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-plus-lg me-1"></i>Ajouter</button></div>
           </div>
+          @if (auth()->user()->isAdmin())<a href="{{ route('admin.expense-types.index') }}" class="small d-inline-block mt-2">Gérer les types de charges</a>@endif
         </form>
       </section>
     </div>

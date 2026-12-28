@@ -20,8 +20,9 @@ class ExpenseTypeController extends Controller
     {
         return view('admin.expense-types.index', [
             'expenseTypes' => ExpenseType::query()
-                ->withCount('cashEntries')
+                ->withCount(['cashEntries', 'arrivalExpenses'])
                 ->withSum('cashEntries', 'amount')
+                ->withSum('arrivalExpenses', 'amount')
                 ->orderByDesc('is_active')
                 ->orderBy('name')
                 ->get(),
@@ -38,6 +39,7 @@ class ExpenseTypeController extends Controller
 
     /**
      * A new accounting nature also applies to the expenses already recorded with this type.
+     * Arrival expenses always count in the profit, so their type cannot become a mere money movement.
      */
     public function update(ExpenseTypeRequest $request, ExpenseType $expenseType): RedirectResponse
     {
@@ -45,6 +47,10 @@ class ExpenseTypeController extends Controller
             $expenseType->update($request->validated());
 
             if ($expenseType->wasChanged('category')) {
+                if (! $expenseType->category->affectsProfit() && $expenseType->arrivalExpenses()->exists()) {
+                    throw new BusinessRuleException('Ce type de charges est utilisé par des arrivages : sa nature comptable doit rester une charge du résultat.');
+                }
+
                 $expenseType->cashEntries()->update(['category' => $expenseType->category]);
             }
         });
@@ -54,7 +60,7 @@ class ExpenseTypeController extends Controller
 
     public function destroy(ExpenseType $expenseType): RedirectResponse
     {
-        if ($expenseType->cashEntries()->exists()) {
+        if ($expenseType->cashEntries()->exists() || $expenseType->arrivalExpenses()->exists()) {
             throw new BusinessRuleException('Ce type de charges est utilisé par des dépenses : désactivez-le plutôt que de le supprimer.');
         }
 
