@@ -7,6 +7,7 @@
    5. Charges entered with a new arrival
    6. A form is only sent once, even on a double click
    7. Edit window opened again when its form was refused   <div class="modal" data-show-on-load>
+   8. Small page actions   data-history-back, data-submit-on-change   (data-print is handled by main.js)
    ========================================================================== */
 (function () {
   "use strict";
@@ -46,6 +47,7 @@
         var form = pendingForm;
         pendingForm = null;
         form.dataset.confirmed = "1";
+        form.dataset.sent = "1"; // form.submit() below fires no submit event: a new click must not send it again
         modal.hide();
         form.submit();
       });
@@ -300,6 +302,14 @@
     /* 7. Edit window whose form was refused: open it again on what was typed ---- */
     document.querySelectorAll(".modal[data-show-on-load]").forEach(function (editModal) {
       if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(editModal).show();
+    });
+
+    /* 8. Small page actions: no inline handlers, which the security policy of the pages refuses ---- */
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-history-back]")) window.history.back();
+    });
+    document.addEventListener("change", function (e) {
+      if (e.target.matches("[data-submit-on-change]")) e.target.form.submit();
     });
   });
 })();

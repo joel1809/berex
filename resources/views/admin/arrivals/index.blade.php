@@ -12,7 +12,7 @@
     @if ($years->count() > 1)
       <form method="GET" action="{{ route('admin.arrivals.index') }}" class="table-toolbar">
         @if ($showArchive)<input type="hidden" name="vue" value="archives">@endif
-        <select name="annee" class="form-select form-select-sm w-auto" aria-label="Année" onchange="this.form.submit()">
+        <select name="annee" class="form-select form-select-sm w-auto" aria-label="Année" data-submit-on-change>
           <option value="">Toutes les années</option>
           @foreach ($years as $year)
             <option value="{{ $year }}" @selected((int) request('annee') === $year)>{{ $year }}</option>
@@ -44,7 +44,7 @@
               @php
                   $received = (int) $arrival->batches_sum_quantity_received;
                   $remaining = (int) $arrival->batches_sum_quantity;
-                  $soldPercent = $received > 0 ? (int) round(($received - $remaining) * 100 / $received) : 0;
+                  $soldPercent = $received > 0 ? max(0, (int) round(($received - $remaining) * 100 / $received)) : 0;
               @endphp
               <tr>
                 <td><a href="{{ route('admin.arrivals.show', $arrival) }}" class="cell-main d-block">{{ $arrival->label }}</a><div class="cell-sub">{{ $arrival->batches_count }} lot(s)</div></td>

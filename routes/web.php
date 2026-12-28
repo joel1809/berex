@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/connexion', [LoginController::class, 'create'])->name('login');
-    Route::post('/connexion', [LoginController::class, 'store'])->middleware('throttle:6,1');
+    Route::post('/connexion', [LoginController::class, 'store'])->middleware('throttle:login');
 });
 
 Route::middleware(['auth', 'auth.session', 'active'])->group(function (): void {

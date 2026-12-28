@@ -538,8 +538,12 @@ document.addEventListener("DOMContentLoaded", function () {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(function () {
       fetch(searchUrl + "?q=" + encodeURIComponent(q), { headers: { "Accept": "application/json" } })
-        .then(function (response) { return response.json(); })
+        .then(function (response) {
+          if (!response.ok) throw new Error("Search failed: " + response.status);
+          return response.json();
+        })
         .then(function (items) {
+          if (paletteInput.value.trim() !== q) return; // a late answer must not replace a newer search
           if (!items.length) {
             paletteMessage("Aucun résultat. Essayez un nom de produit, une référence ou un numéro de commande.");
             return;

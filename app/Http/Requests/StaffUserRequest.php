@@ -22,7 +22,7 @@ class StaffUserRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user)],
             'phone' => ['nullable', 'string', 'max:40'],
             'role' => ['required', Rule::enum(UserRole::class)->only([UserRole::Admin, UserRole::Manager])],
-            'password' => [$user ? 'nullable' : 'required', Password::min(8)],
+            'password' => [$user ? 'nullable' : 'required', Password::defaults()],
             'is_active' => ['boolean'],
         ];
     }

@@ -7,11 +7,16 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\StockBatch;
 use App\Services\StockAlertService;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View as ViewInstance;
 
 class AppServiceProvider extends ServiceProvider
@@ -32,6 +37,9 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useBootstrapFive();
         Route::resourceVerbs(['create' => 'nouveau', 'edit' => 'modifier']);
 
+        Password::defaults(fn (): Password => Password::min(8)->letters()->numbers());
+        RateLimiter::for('login', $this->loginLimits(...));
+
         Blade::directive('money', fn (string $expression): string => "<?php echo e(\App\Support\Money::format({$expression})); ?>");
 
         View::composer('components.layouts.app', function (ViewInstance $view): void {
@@ -39,6 +47,22 @@ class AppServiceProvider extends ServiceProvider
                 $this->shareAlerts($view);
             }
         });
+    }
+
+    /**
+     * Sign-in attempts are limited per visitor, and per account for guesses coming from many addresses at once.
+     * The second limit is looser, so that a stranger cannot easily keep the owner of the account out.
+     *
+     * @return array<int, Limit>
+     */
+    private function loginLimits(Request $request): array
+    {
+        $email = $request->input('email');
+
+        return [
+            Limit::perMinute(6)->by('ip:'.$request->ip()),
+            Limit::perMinute(20)->by('account:'.(is_string($email) ? Str::lower(trim($email)) : '')),
+        ];
     }
 
     private function shareAlerts(ViewInstance $view): void

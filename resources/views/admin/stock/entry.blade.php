@@ -45,7 +45,7 @@
     </section>
 
     <div class="form-actions">
-      <a href="{{ url()->previous() }}" class="btn btn-outline-secondary">Annuler</a>
+      <a href="{{ match (true) { $selectedArrival !== null => route('admin.arrivals.show', $selectedArrival), $selectedProductId !== null => route('admin.products.show', $selectedProductId), default => route('admin.stock.batches') } }}" class="btn btn-outline-secondary">Annuler</a>
       <button type="submit" class="btn btn-primary"><i class="bi bi-box-arrow-in-down me-1"></i>Enregistrer la réception</button>
     </div>
   </form>

@@ -3,7 +3,7 @@
     <div><h1 class="h4 mb-1">Facture {{ $order->reference }}</h1><p class="text-secondary mb-0">{{ $order->customer->name }}</p></div>
     <div class="d-flex flex-wrap gap-2">
       <a href="{{ route('admin.orders.show', $order) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Retour</a>
-      <button type="button" class="btn btn-primary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i>Imprimer / PDF</button>
+      <button type="button" class="btn btn-primary btn-sm" data-print><i class="bi bi-printer me-1"></i>Imprimer / PDF</button>
     </div>
   </div>
 

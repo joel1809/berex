@@ -130,7 +130,8 @@ class ArrivalService
 
     /**
      * Update an arrival; its lots and the payments made for it follow a change of supplier, and its automatic payment
-     * follows a change of account or arrival date. An arrival moved to another year takes the next number
+     * follows a change of account or arrival date. The lots received on the arrival date follow its correction too;
+     * those received on another day keep their own date. An arrival moved to another year takes the next number
      * of that year, since arrivals are numbered from 1 each year.
      *
      * @param  array{supplier_id?: ?int, account: string, ordered_at?: ?string, received_at: string, notes?: ?string}  $data
@@ -146,7 +147,12 @@ class ArrivalService
                 $data['number'] = (int) Arrival::query()->where('year', $year)->lockForUpdate()->max('number') + 1;
             }
 
+            $previousReceivedAt = $arrival->received_at;
             $arrival->update($data);
+
+            if ($arrival->wasChanged('received_at')) {
+                $arrival->batches()->whereDate('received_at', $previousReceivedAt)->update(['received_at' => $arrival->received_at]);
+            }
 
             if ($arrival->wasChanged('supplier_id')) {
                 if ($arrival->supplier_id === null && $arrival->supplierPayments()->exists()) {
@@ -166,18 +172,23 @@ class ArrivalService
     /**
      * Only an arrival with nothing recorded on it yet can be deleted; otherwise its history must be kept.
      * Deleting it would also erase its expenses and detach its supplier payments from the treasury records.
+     * The treasury lock keeps a lot or a charge entered at the same moment from slipping in after the checks.
      */
     public function delete(Arrival $arrival): void
     {
-        if ($arrival->batches()->exists()) {
-            throw new BusinessRuleException('Cet arrivage contient déjà des produits réceptionnés : il ne peut pas être supprimé.');
-        }
+        DB::transaction(function () use ($arrival): void {
+            $this->treasury->lock();
 
-        if ($arrival->expenses()->exists() || $arrival->cashEntries()->exists() || $arrival->supplierPayments()->exists()) {
-            throw new BusinessRuleException('Cet arrivage a des charges ou des paiements fournisseur enregistrés : il ne peut pas être supprimé.');
-        }
+            if ($arrival->batches()->exists()) {
+                throw new BusinessRuleException('Cet arrivage contient déjà des produits réceptionnés : il ne peut pas être supprimé.');
+            }
 
-        $arrival->delete();
+            if ($arrival->expenses()->exists() || $arrival->cashEntries()->exists() || $arrival->supplierPayments()->exists()) {
+                throw new BusinessRuleException('Cet arrivage a des charges ou des paiements fournisseur enregistrés : il ne peut pas être supprimé.');
+            }
+
+            $arrival->delete();
+        });
     }
 
     /**

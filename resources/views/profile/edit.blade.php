@@ -19,7 +19,7 @@
         @csrf @method('PUT')
         <h2 class="form-section-title">Mot de passe</h2>
         <div class="mb-3"><x-input name="current_password" type="password" label="Mot de passe actuel" required autocomplete="current-password" /></div>
-        <div class="mb-3"><x-input name="password" type="password" label="Nouveau mot de passe" required autocomplete="new-password" /></div>
+        <div class="mb-3"><x-input name="password" type="password" label="Nouveau mot de passe" required autocomplete="new-password" hint="Au moins 8 caractères, avec des lettres et des chiffres." /></div>
         <div class="mb-3"><x-input name="password_confirmation" type="password" label="Confirmation" required autocomplete="new-password" /></div>
         <button type="submit" class="btn btn-outline-primary"><i class="bi bi-shield-lock me-1"></i>Changer le mot de passe</button>
       </form>

@@ -23,6 +23,8 @@ use App\Services\StockService;
 use App\Services\TreasuryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\LengthAwarePaginator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AccountingTest extends TestCase
@@ -60,6 +62,30 @@ class AccountingTest extends TestCase
             ->get(route('admin.accounting.entries.index', ['du' => '2027-07-01']))
             ->assertOk()
             ->assertViewHas('to', fn (CarbonImmutable $to): bool => $to->toDateString() === '2027-07-31');
+    }
+
+    #[DataProvider('periodPages')]
+    public function test_a_period_ending_before_it_starts_is_refused_with_an_explanation(string $routeName): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->followingRedirects()
+            ->from(route($routeName))
+            ->get(route($routeName, ['du' => '2027-05-20', 'au' => '2027-05-01']))
+            ->assertOk()
+            ->assertSeeText('Le formulaire contient des erreurs.')
+            ->assertSeeText('date de fin');
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function periodPages(): array
+    {
+        return [
+            'treasury' => ['admin.accounting.treasury'],
+            'expenses' => ['admin.accounting.entries.index'],
+            'income statement' => ['admin.accounting.income-statement'],
+        ];
     }
 
     public function test_balances_gather_every_money_movement_of_each_account(): void
@@ -382,6 +408,95 @@ class AccountingTest extends TestCase
             ->assertSee('<a href="'.route('admin.arrivals.show', $arrival).'">Commande 4 – 2027</a>', false)
             ->assertDontSee('Transitaire Kribi')
             ->assertDontSee('Loyer de juin');
+    }
+
+    public function test_the_charges_entered_on_arrivals_are_listed_with_the_expenses(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $arrival = Arrival::factory()->create(['year' => 2027, 'number' => 4]);
+        $customs = ExpenseType::factory()->create(['name' => 'Douane']);
+        ArrivalExpense::factory()->for($arrival)->for($customs)->create(['label' => 'Transitaire Kribi', 'amount' => 300]);
+        CashEntry::factory()->for($arrival)->create(['label' => 'Camion Douala', 'amount' => 700]);
+        CashEntry::factory()->create(['label' => 'Loyer de juin', 'amount' => 2000]);
+        CashEntry::factory()->income()->create(['label' => 'Apport de juin', 'amount' => 50]);
+
+        $expenses = $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'depense']));
+        $receipts = $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'recette']));
+        $everything = $this->actingAs($admin)->get(route('admin.accounting.entries.index'));
+
+        $expenses->assertOk()
+            ->assertSeeInOrder(['Transitaire Kribi', 'Commande 4 – 2027', 'Douane'])
+            ->assertSee(route('admin.arrivals.show', $arrival).'#charges')
+            ->assertViewHas('expenseTotal', 3000.0)
+            ->assertViewHas('operations', fn (LengthAwarePaginator $operations): bool => $operations->total() === 3);
+        $receipts->assertOk()->assertSee('Apport de juin')->assertDontSee('Transitaire Kribi');
+        $everything->assertOk()->assertSee('Apport de juin')->assertSee('Transitaire Kribi');
+    }
+
+    public function test_an_arrival_charge_recorded_before_types_existed_is_listed_as_an_arrival_cost(): void
+    {
+        ArrivalExpense::factory()->create(['expense_type_id' => null, 'label' => 'Manutention au port']);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('admin.accounting.entries.index', ['type' => 'depense']))
+            ->assertOk()
+            ->assertSeeInOrder(['Manutention au port', "Frais d'arrivage"]);
+    }
+
+    /**
+     * @param  array<string, string>  $filters
+     */
+    #[DataProvider('arrivalChargeFilters')]
+    public function test_the_filters_of_the_expenses_apply_to_the_arrival_charges(array $filters, bool $isListed): void
+    {
+        $customs = ExpenseType::factory()->create(['id' => 901, 'category' => CashEntryCategory::Taxes]);
+        ExpenseType::factory()->create(['id' => 902]);
+        Beneficiary::factory()->create(['id' => 903]);
+        ArrivalExpense::factory()->for(Arrival::factory()->state(['id' => 904]))->for($customs)->create(['label' => 'Transitaire Kribi']);
+        Arrival::factory()->create(['id' => 905]);
+
+        $response = $this->actingAs(User::factory()->admin()->create())->get(route('admin.accounting.entries.index', $filters));
+
+        $response->assertOk()->assertViewHas('operations', fn (LengthAwarePaginator $operations): bool => $operations->total() === ($isListed ? 1 : 0));
+    }
+
+    /**
+     * @return array<string, array{0: array<string, string>, 1: bool}>
+     */
+    public static function arrivalChargeFilters(): array
+    {
+        return [
+            'its type of charges' => [['type' => 'depense', 'expense_type' => '901'], true],
+            'another type of charges' => [['type' => 'depense', 'expense_type' => '902'], false],
+            'its arrival' => [['type' => 'depense', 'arrival' => '904'], true],
+            'another arrival' => [['type' => 'depense', 'arrival' => '905'], false],
+            'the category of its type' => [['category' => 'impots_taxes'], true],
+            'another category' => [['category' => 'loyer'], false],
+            'a word of its label' => [['type' => 'depense', 'q' => 'Kribi'], true],
+            'a word it does not have' => [['type' => 'depense', 'q' => 'Douala'], false],
+            'a beneficiary, which it never has' => [['type' => 'depense', 'beneficiary' => '903'], false],
+            'another period' => [['type' => 'depense', 'du' => '2020-01-01', 'au' => '2020-01-31'], false],
+        ];
+    }
+
+    public function test_expenses_and_arrival_charges_are_sorted_together_by_date_across_pages(): void
+    {
+        $this->travelTo('2027-05-28');
+        $admin = User::factory()->admin()->create();
+        $arrival = Arrival::factory()->create();
+        foreach (range(1, 11) as $number) {
+            CashEntry::factory()->create(['label' => "Dépense {$number}", 'entry_date' => today()->startOfMonth()->addDays($number * 2 - 1)]);
+            ArrivalExpense::factory()->for($arrival)->create(['label' => "Charge {$number}", 'spent_at' => today()->startOfMonth()->addDays($number * 2)]);
+        }
+        $labels = fn (LengthAwarePaginator $operations): array => array_column($operations->items(), 'label');
+
+        $firstPage = $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'depense']))->assertOk()->viewData('operations');
+        $secondPage = $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'depense', 'page' => 2]))->assertOk()->viewData('operations');
+
+        $this->assertSame(22, $firstPage->total());
+        $this->assertCount(20, $firstPage->items());
+        $this->assertSame(['Charge 11', 'Dépense 11', 'Charge 10', 'Dépense 10'], array_slice($labels($firstPage), 0, 4));
+        $this->assertSame(['Charge 1', 'Dépense 1'], $labels($secondPage));
     }
 
     public function test_a_transfer_must_go_to_another_account(): void

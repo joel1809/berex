@@ -146,7 +146,7 @@
 
   @push('scripts')
     <script src="{{ asset('assets/js/chart.umd.min.js') }}"></script>
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
       document.addEventListener("DOMContentLoaded", function () {
         var charts = [];
         var sales = @json($salesByMonth);

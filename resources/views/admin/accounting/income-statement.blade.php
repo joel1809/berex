@@ -1,6 +1,7 @@
 <x-layouts.app title="Compte de résultat">
   <x-page-head title="Compte de résultat" :subtitle="($arrival ? $arrival->label.' · du ' : 'Du ').$from->format('d/m/Y').' au '.$to->format('d/m/Y')" :breadcrumbs="['Trésorerie', 'Compte de résultat']" />
 
+  <x-form-errors />
   <section class="row g-3 mb-4">
     <x-kpi icon="bi-cash-stack" label="Chiffre d'affaires" :value="\App\Support\Money::format($statement['revenue'])" />
     <x-kpi icon="bi-graph-up" label="Marge brute" :value="\App\Support\Money::format($statement['grossMargin'])"

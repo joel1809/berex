@@ -33,7 +33,7 @@
 <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ asset('assets/js/app.js') }}?v={{ filemtime(public_path('assets/js/app.js')) }}"></script>
 @if (session('success') || session('error'))
-  <script>
+  <script nonce="{{ Vite::cspNonce() }}">
     document.addEventListener("DOMContentLoaded", function () {
       @if (session('success')) window.showToast(@json(e(session("success"))), "success"); @endif
       @if (session('error')) window.showToast(@json(e(session("error"))), "error"); @endif

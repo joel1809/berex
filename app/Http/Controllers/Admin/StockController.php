@@ -69,6 +69,10 @@ class StockController extends Controller
         ]);
     }
 
+    /**
+     * The arrival the form was opened for is offered even if it was archived in the meantime: the lot would otherwise
+     * be received outside any arrival, and its purchase never paid.
+     */
     public function createEntry(Request $request): View
     {
         $selectedArrival = Arrival::find($request->integer('arrival') ?: null);
@@ -76,7 +80,7 @@ class StockController extends Controller
         return view('admin.stock.entry', [
             'products' => Product::query()->orderBy('name')->get(['id', 'name', 'reference', 'unit']),
             'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
-            'arrivals' => Arrival::query()->open()->orderByDesc('year')->orderByDesc('number')->get(),
+            'arrivals' => Arrival::query()->where(fn ($query) => $query->open()->orWhereKey($selectedArrival?->id))->orderByDesc('year')->orderByDesc('number')->get(),
             'selectedProductId' => $request->integer('product') ?: null,
             'selectedArrival' => $selectedArrival,
         ]);

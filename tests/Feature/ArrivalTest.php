@@ -18,6 +18,7 @@ use App\Services\ArrivalService;
 use App\Services\OrderService;
 use App\Services\StockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ArrivalTest extends TestCase
@@ -267,6 +268,42 @@ class ArrivalTest extends TestCase
         $this->assertFalse($arrival->refresh()->isArchived());
     }
 
+    public function test_an_arrival_is_archived_only_once_the_operation_emptying_it_is_committed(): void
+    {
+        $product = Product::factory()->create();
+        $arrival = Arrival::factory()->create();
+        $stockService = app(StockService::class);
+        $batch = $stockService->receive($product, ['arrival_id' => $arrival->id, 'lot_number' => 'L1', 'quantity' => 10], null);
+
+        DB::transaction(function () use ($stockService, $batch, $arrival): void {
+            $stockService->writeOff($batch, 'Lot périmé', null);
+
+            $this->assertFalse($arrival->refresh()->isArchived());
+        });
+
+        $this->assertTrue($arrival->refresh()->isArchived());
+    }
+
+    public function test_an_inventory_above_the_received_quantity_never_shows_a_negative_progress(): void
+    {
+        $arrival = Arrival::factory()->create();
+        StockBatch::factory()->create(['arrival_id' => $arrival->id, 'quantity_received' => 10, 'quantity' => 12]);
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.arrivals.index'))->assertOk()->assertSeeText('0 % vendu')->assertDontSee('-20 %');
+    }
+
+    public function test_the_reception_form_offers_the_arrival_it_was_opened_for_even_if_archived_since(): void
+    {
+        $archived = Arrival::factory()->archived()->create();
+        $otherArchived = Arrival::factory()->archived()->create();
+
+        $this->actingAs(User::factory()->manager()->create())->get(route('admin.stock.entries.create', ['arrival' => $archived->id]))
+            ->assertOk()
+            ->assertSee('<option value="'.$archived->id.'" selected', false)
+            ->assertDontSee($otherArchived->label)
+            ->assertSee('<a href="'.route('admin.arrivals.show', $archived).'" class="btn btn-outline-secondary">Annuler</a>', false);
+    }
+
     public function test_the_archive_lists_only_sold_out_arrivals(): void
     {
         $archived = Arrival::factory()->archived()->create();
@@ -405,6 +442,24 @@ class ArrivalTest extends TestCase
 
         $this->assertNull($arrival->refresh()->supplier_id);
         $this->assertNull($batch->refresh()->supplier_id);
+    }
+
+    public function test_correcting_the_arrival_date_moves_the_lots_received_that_day_only(): void
+    {
+        $this->travelTo('2027-03-10');
+        $arrival = Arrival::factory()->create(['year' => 2027, 'number' => 1, 'ordered_at' => null, 'received_at' => '2027-03-05']);
+        $sameDay = StockBatch::factory()->create(['arrival_id' => $arrival->id, 'received_at' => '2027-03-05', 'unit_cost' => null]);
+        $later = StockBatch::factory()->create(['arrival_id' => $arrival->id, 'received_at' => '2027-03-08', 'unit_cost' => null]);
+        $elsewhere = StockBatch::factory()->create(['received_at' => '2027-03-05']);
+
+        $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'account' => 'banque',
+            'received_at' => '2027-03-02',
+        ])->assertSessionHas('success');
+
+        $this->assertSame('2027-03-02', $sameDay->refresh()->received_at->toDateString());
+        $this->assertSame('2027-03-08', $later->refresh()->received_at->toDateString());
+        $this->assertSame('2027-03-05', $elsewhere->refresh()->received_at->toDateString());
     }
 
     public function test_an_arrival_moved_to_another_year_takes_the_next_number_of_that_year(): void

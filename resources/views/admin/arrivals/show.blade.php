@@ -103,7 +103,7 @@
 
   <div class="row g-3">
     <div class="col-xl-8">
-      <section class="card">
+      <section class="card" id="charges">
         <div class="card-pad pb-0"><div class="card-title-row"><h2>Charges de l'arrivage</h2><span class="cell-sub">Transport, taxes, dédouanement...</span></div></div>
         @if ($summary['charges']->isNotEmpty())
           <div class="table-responsive">

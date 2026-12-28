@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A supplier order received in stock, numbered per year ("Commande 1 – 2027").
@@ -103,17 +104,20 @@ class Arrival extends Model
     /**
      * Archive the arrival once every lot it brought in is empty, and reopen it if stock comes back
      * (cancelled sale, inventory correction).
+     *
+     * To be called once the stock operation is committed: two sales emptying the last two lots at the same moment do not
+     * see each other's quantities before that, and neither would archive the arrival. The lock makes them check in turn.
      */
     public function syncArchiveState(): void
     {
-        $hasBatches = $this->batches()->exists();
-        $isSoldOut = $hasBatches && (int) $this->batches()->sum('quantity') === 0;
+        DB::transaction(function (): void {
+            $arrival = self::query()->lockForUpdate()->findOrFail($this->id);
+            $isSoldOut = $arrival->batches()->exists() && (int) $arrival->batches()->sum('quantity') === 0;
 
-        if ($isSoldOut && $this->closed_at === null) {
-            $this->update(['closed_at' => now()]);
-        } elseif (! $isSoldOut && $this->closed_at !== null) {
-            $this->update(['closed_at' => null]);
-        }
+            if ($isSoldOut !== $arrival->isArchived()) {
+                $arrival->update(['closed_at' => $isSoldOut ? now() : null]);
+            }
+        });
     }
 
     /**

@@ -4,3 +4,8 @@
     RewriteEngine On
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
+
+# Without the rewriting above nothing would protect those files: refuse everything rather than serve them.
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AccessControlTest extends TestCase
@@ -88,9 +89,89 @@ class AccessControlTest extends TestCase
     {
         $this->get(route('login'))
             ->assertHeader('X-Frame-Options', 'DENY')
-            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
             ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->assertStringContainsString("frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'", $this->contentSecurityPolicyOf(route('login')));
+    }
+
+    public function test_only_the_scripts_of_the_application_may_run_in_its_pages(): void
+    {
+        $response = $this->actingAs(User::factory()->admin()->create())->get(route('admin.dashboard'))->assertOk();
+
+        $this->assertSame(1, preg_match("/script-src 'self' 'nonce-(\w+)';/", (string) $response->headers->get('Content-Security-Policy'), $matches));
+        $response->assertSee('<script nonce="'.$matches[1].'">', false);
+        $this->assertDoesNotMatchRegularExpression('/<script>|\son[a-z]+="|javascript:/i', (string) $response->getContent());
+        $this->assertStringNotContainsString($matches[1], $this->contentSecurityPolicyOf(route('admin.dashboard')));
+    }
+
+    private function contentSecurityPolicyOf(string $url): string
+    {
+        return (string) $this->get($url)->headers->get('Content-Security-Policy');
+    }
+
+    public function test_plain_http_visits_are_sent_to_the_https_address_of_the_application(): void
+    {
+        config(['app.url' => 'https://berex.example/']);
+
+        $this->get('http://autre-site.example/connexion?a=1')->assertMovedPermanently()->assertRedirect('https://berex.example/connexion?a=1');
+        $this->get('https://berex.example/connexion')->assertOk();
+    }
+
+    public function test_sign_in_attempts_from_one_address_are_limited(): void
+    {
+        foreach (range(1, 6) as $attempt) {
+            $this->post(route('login'), ['email' => "inconnu{$attempt}@example.com", 'password' => 'faux'])->assertSessionHasErrors('email');
+        }
+
+        $this->post(route('login'), ['email' => 'inconnu7@example.com', 'password' => 'faux'])->assertTooManyRequests();
+    }
+
+    public function test_sign_in_attempts_on_one_account_are_limited_even_from_many_addresses(): void
+    {
+        $user = User::factory()->create();
+        $attemptFrom = fn (string $address, string $email) => $this->withServerVariables(['REMOTE_ADDR' => $address])
+            ->post(route('login'), ['email' => $email, 'password' => 'faux']);
+
+        foreach (range(1, 20) as $number) {
+            $attemptFrom("10.0.0.{$number}", $user->email)->assertSessionHasErrors('email');
+        }
+
+        $attemptFrom('10.0.0.21', mb_strtoupper($user->email))->assertTooManyRequests();
+        $attemptFrom('10.0.0.22', 'autre@example.com')->assertSessionHasErrors('email');
+    }
+
+    public function test_a_malformed_sign_in_email_is_refused_instead_of_failing(): void
+    {
+        $this->post(route('login'), ['email' => ['a@example.com'], 'password' => 'faux'])->assertSessionHasErrors('email');
+    }
+
+    #[DataProvider('weakPasswords')]
+    public function test_weak_passwords_are_refused_for_staff_accounts_and_profiles(string $password): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('admin.users.store'), [
+            'name' => 'Nouveau', 'email' => 'nouveau@example.com', 'role' => 'gestionnaire', 'is_active' => 1, 'password' => $password,
+        ])->assertSessionHasErrors('password');
+        $this->put(route('profile.password'), [
+            'current_password' => 'password', 'password' => $password, 'password_confirmation' => $password,
+        ])->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('users', ['email' => 'nouveau@example.com']);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function weakPasswords(): array
+    {
+        return [
+            'too short' => ['abc1234'],
+            'digits only' => ['1234567890'],
+            'letters only' => ['motdepasse'],
+        ];
     }
 
     public function test_browsers_are_told_to_stay_on_https_only_when_the_site_is_served_over_https(): void
@@ -102,7 +183,7 @@ class AccessControlTest extends TestCase
     public function test_guessing_the_current_password_from_an_open_session_is_limited(): void
     {
         $this->actingAs(User::factory()->create());
-        $attempt = ['current_password' => 'faux', 'password' => 'nouveau-mot-de-passe', 'password_confirmation' => 'nouveau-mot-de-passe'];
+        $attempt = ['current_password' => 'faux', 'password' => 'nouveau-mot-de-passe-1', 'password_confirmation' => 'nouveau-mot-de-passe-1'];
 
         foreach (range(1, 6) as $ignored) {
             $this->put(route('profile.password'), $attempt)->assertSessionHasErrors('current_password');
@@ -118,7 +199,7 @@ class AccessControlTest extends TestCase
         $this->post(route('login'), ['email' => $admin->email, 'password' => 'password'])->assertRedirect();
         $this->get(route('admin.users.index'))->assertOk();
         $this->put(route('admin.users.update', $admin), [
-            'name' => $admin->name, 'email' => $admin->email, 'role' => 'admin', 'is_active' => 1, 'password' => 'nouveau-mot-de-passe',
+            'name' => $admin->name, 'email' => $admin->email, 'role' => 'admin', 'is_active' => 1, 'password' => 'nouveau-mot-de-passe-1',
         ])->assertSessionHas('success');
         Auth::forgetGuards();
 
@@ -134,8 +215,8 @@ class AccessControlTest extends TestCase
             ->withSession(['password_hash_web' => $oldSessionHash])
             ->put(route('profile.password'), [
                 'current_password' => 'ancien-mot-de-passe',
-                'password' => 'nouveau-mot-de-passe',
-                'password_confirmation' => 'nouveau-mot-de-passe',
+                'password' => 'nouveau-mot-de-passe-1',
+                'password_confirmation' => 'nouveau-mot-de-passe-1',
             ])
             ->assertSessionHasNoErrors();
 

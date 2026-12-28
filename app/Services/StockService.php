@@ -214,7 +214,10 @@ class StockService
         Product::query()->whereKey($product->id)->update(['stock_quantity' => $stockQuantity]);
         $product->forceFill(['stock_quantity' => $stockQuantity])->syncOriginalAttribute('stock_quantity');
 
-        $batch?->arrival?->syncArchiveState();
+        if ($batch?->arrival_id !== null) {
+            $arrivalId = $batch->arrival_id;
+            DB::afterCommit(fn () => Arrival::query()->find($arrivalId)?->syncArchiveState());
+        }
 
         $this->stockAlerts->checkThresholdCrossed($product, $previousQuantity);
     }
