@@ -36,21 +36,18 @@
   <a href="{{ route('admin.payments.index') }}" @class(['sub-link', 'active' => request()->routeIs('admin.payments.*')])>Règlements clients</a>
 </div>
 
-<a href="#menu-treasury" @class(['nav-link-item has-sub', 'collapsed' => ! $treasuryOpen]) data-bs-toggle="collapse" role="button" aria-expanded="{{ $treasuryOpen ? 'true' : 'false' }}" aria-controls="menu-treasury">
-  <i class="bi bi-wallet2"></i><span class="nav-label">Trésorerie</span><i class="bi bi-chevron-down nav-arrow"></i>
-</a>
-<div @class(['collapse sub-menu', 'show' => $treasuryOpen]) id="menu-treasury">
-  @if ($isAdmin)
+@if ($isAdmin)
+  <a href="#menu-treasury" @class(['nav-link-item has-sub', 'collapsed' => ! $treasuryOpen]) data-bs-toggle="collapse" role="button" aria-expanded="{{ $treasuryOpen ? 'true' : 'false' }}" aria-controls="menu-treasury">
+    <i class="bi bi-wallet2"></i><span class="nav-label">Trésorerie</span><i class="bi bi-chevron-down nav-arrow"></i>
+  </a>
+  <div @class(['collapse sub-menu', 'show' => $treasuryOpen]) id="menu-treasury">
     <a href="{{ route('admin.accounting.entries.index', ['type' => 'depense']) }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.entries.*') && ! $incomeEntriesActive])>Mes dépenses</a>
     <a href="{{ route('admin.accounting.entries.index', ['type' => 'recette']) }}" @class(['sub-link', 'active' => $incomeEntriesActive])>Entrées de caisse</a>
-  @endif
-  <a href="{{ route('admin.dashboard') }}" class="sub-link">Dashboard</a>
-  @if ($isAdmin)
     <a href="{{ route('admin.accounting.treasury') }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.treasury')])>Soldes &amp; journal</a>
     <a href="{{ route('admin.accounting.suppliers') }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.suppliers')])>Dettes fournisseurs</a>
     <a href="{{ route('admin.accounting.income-statement') }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.income-statement')])>Compte de résultat</a>
-  @endif
-</div>
+  </div>
+@endif
 
 <a href="#menu-customers" @class(['nav-link-item has-sub', 'collapsed' => ! $customersOpen]) data-bs-toggle="collapse" role="button" aria-expanded="{{ $customersOpen ? 'true' : 'false' }}" aria-controls="menu-customers">
   <i class="bi bi-people"></i><span class="nav-label">Clients</span><i class="bi bi-chevron-down nav-arrow"></i>
