@@ -2,15 +2,17 @@
   <x-page-head title="Types de charges" :breadcrumbs="['Paramétrage', 'Types de charges']" />
   <x-form-errors />
 
+  {{-- Record whose modification was just refused (0: none, or the creation form was sent). --}}
+  @php($editedId = (int) old('editing'))
   @php($categoryOptions = collect($categories)->mapWithKeys(fn ($category) => [$category->value => $category->label()]))
   <div class="row g-3">
     <div class="col-lg-4">
       <form method="POST" action="{{ route('admin.expense-types.store') }}" class="card card-pad">
         @csrf
         <h2 class="form-section-title">Nouveau type de charges</h2>
-        <div class="mb-3"><x-input name="name" label="Intitulé" required /></div>
+        <div class="mb-3"><x-input name="name" label="Intitulé" :restore="$editedId === 0" required /></div>
         <div class="mb-3">
-          <x-select name="category" label="Nature comptable" :options="$categoryOptions" placeholder="Choisir..." required
+          <x-select name="category" label="Nature comptable" :options="$categoryOptions" placeholder="Choisir..." :restore="$editedId === 0" required
             hint="Un retrait de l'exploitant sort de la trésorerie sans compter dans le résultat." />
         </div>
         <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Ajouter</button>
@@ -42,27 +44,19 @@
                           </form>
                         @endif
                       </div>
-                      <div class="modal fade text-start" id="expense-type-{{ $expenseType->id }}" tabindex="-1" aria-hidden="true">
+                      <div class="modal fade text-start" id="expense-type-{{ $expenseType->id }}" tabindex="-1" aria-hidden="true" @if ($editedId === $expenseType->id) data-show-on-load @endif>
                         <div class="modal-dialog modal-dialog-centered">
                           <form method="POST" action="{{ route('admin.expense-types.update', $expenseType) }}" class="modal-content">
                             @csrf @method('PUT')
+                            <input type="hidden" name="editing" value="{{ $expenseType->id }}">
                             <div class="modal-header"><h2 class="modal-title h5">Modifier le type de charges</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
                             <div class="modal-body">
-                              <div class="mb-3"><label class="form-label" for="expense-type-name-{{ $expenseType->id }}">Intitulé <span class="req">*</span></label><input class="form-control" id="expense-type-name-{{ $expenseType->id }}" name="name" value="{{ $expenseType->name }}" required maxlength="255"></div>
+                              <div class="mb-3"><x-input name="name" label="Intitulé" :id="'expense-type-name-'.$expenseType->id" :value="$expenseType->name" :restore="$editedId === $expenseType->id" required maxlength="255" /></div>
                               <div class="mb-3">
-                                <label class="form-label" for="expense-type-category-{{ $expenseType->id }}">Nature comptable <span class="req">*</span></label>
-                                <select class="form-select" id="expense-type-category-{{ $expenseType->id }}" name="category" required>
-                                  @foreach ($categoryOptions as $value => $label)
-                                    <option value="{{ $value }}" @selected($expenseType->category->value === $value)>{{ $label }}</option>
-                                  @endforeach
-                                </select>
-                                @if ($expenseType->cash_entries_count > 0)<div class="form-text">S'applique aussi aux {{ $expenseType->cash_entries_count }} dépenses déjà saisies.</div>@endif
+                                <x-select name="category" label="Nature comptable" :id="'expense-type-category-'.$expenseType->id" :options="$categoryOptions" :value="$expenseType->category" :restore="$editedId === $expenseType->id" required
+                                  :hint="$expenseType->cash_entries_count > 0 ? 'S\'applique aussi aux '.$expenseType->cash_entries_count.' dépenses déjà saisies.' : null" />
                               </div>
-                              <div class="form-check form-switch">
-                                <input type="hidden" name="is_active" value="0">
-                                <input class="form-check-input" type="checkbox" role="switch" id="expense-type-active-{{ $expenseType->id }}" name="is_active" value="1" @checked($expenseType->is_active)>
-                                <label class="form-check-label" for="expense-type-active-{{ $expenseType->id }}">Actif (proposé lors de la saisie des dépenses)</label>
-                              </div>
+                              <x-switch name="is_active" label="Actif (proposé lors de la saisie des dépenses)" :id="'expense-type-active-'.$expenseType->id" :checked="$expenseType->is_active" :restore="$editedId === $expenseType->id" />
                             </div>
                             <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
                           </form>

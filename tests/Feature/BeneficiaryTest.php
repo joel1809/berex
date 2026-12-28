@@ -43,6 +43,23 @@ class BeneficiaryTest extends TestCase
         $this->actingAs($admin)->get(route('admin.beneficiaries.index'))->assertOk()->assertSee('Isaac K.');
     }
 
+    public function test_a_refused_rename_is_shown_again_on_its_beneficiary_and_not_in_the_creation_form(): void
+    {
+        Beneficiary::factory()->create(['name' => 'Isaac']);
+        $beneficiary = Beneficiary::factory()->create(['name' => 'Awa', 'type' => BeneficiaryType::Employee, 'is_active' => true]);
+
+        $page = $this->actingAs(User::factory()->admin()->create())->from(route('admin.beneficiaries.index'))->followingRedirects()
+            ->put(route('admin.beneficiaries.update', $beneficiary), ['editing' => $beneficiary->id, 'name' => 'Isaac', 'type' => 'salarie', 'is_active' => '0'])
+            ->assertOk()
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/id="beneficiary-'.$beneficiary->id.'"[^>]*data-show-on-load/', $page);
+        $this->assertMatchesRegularExpression('/id="beneficiary-name-'.$beneficiary->id.'" name="name"\s+value="Isaac"\s+required class="form-control is-invalid"/', $page);
+        $this->assertDoesNotMatchRegularExpression('/id="beneficiary-active-'.$beneficiary->id.'"[^>]*checked/', $page);
+        $this->assertMatchesRegularExpression('/id="name" name="name"\s+required class="form-control"/', $page);
+        $this->assertSame('Awa', $beneficiary->refresh()->name);
+    }
+
     public function test_a_beneficiary_who_was_paid_cannot_be_deleted(): void
     {
         $admin = User::factory()->admin()->create();

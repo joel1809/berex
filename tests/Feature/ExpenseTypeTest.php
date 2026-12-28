@@ -84,6 +84,31 @@ class ExpenseTypeTest extends TestCase
         $this->assertSame(CashEntryCategory::Transport, $usedType->refresh()->category);
     }
 
+    public function test_a_refused_change_is_shown_again_on_its_type_and_not_in_the_creation_form(): void
+    {
+        ExpenseType::factory()->create(['name' => 'Transport']);
+        $usedType = ExpenseType::factory()->create(['name' => 'Transit', 'category' => CashEntryCategory::Transport]);
+        ArrivalExpense::factory()->create(['expense_type_id' => $usedType->id]);
+        $this->actingAs(User::factory()->admin()->create());
+        $refusedChanges = [
+            'name already taken' => ['name' => 'Transport', 'category' => 'transport'],
+            'nature leaving the profit' => ['name' => 'Transit maritime', 'category' => 'retrait_exploitant'],
+        ];
+
+        foreach ($refusedChanges as $case => $change) {
+            $page = $this->from(route('admin.expense-types.index'))->followingRedirects()
+                ->put(route('admin.expense-types.update', $usedType), ['editing' => $usedType->id, 'is_active' => '1', ...$change])
+                ->assertOk()
+                ->getContent();
+
+            $this->assertMatchesRegularExpression('/id="expense-type-'.$usedType->id.'"[^>]*data-show-on-load/', $page, $case);
+            $this->assertMatchesRegularExpression('/id="expense-type-name-'.$usedType->id.'" name="name"\s+value="'.$change['name'].'"/', $page, $case);
+            $this->assertMatchesRegularExpression('/id="name" name="name"\s+required class="form-control"/', $page, $case);
+        }
+
+        $this->assertSame('Transit', $usedType->refresh()->name);
+    }
+
     public function test_a_disabled_type_is_no_longer_offered_but_stays_on_its_expenses(): void
     {
         $admin = User::factory()->admin()->create();

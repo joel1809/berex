@@ -6,6 +6,7 @@
    4. Arrival builder: lots received with a new arrival
    5. Charges entered with a new arrival
    6. A form is only sent once, even on a double click
+   7. Edit window opened again when its form was refused   <div class="modal" data-show-on-load>
    ========================================================================== */
 (function () {
   "use strict";
@@ -294,6 +295,11 @@
         delete form.dataset.sent;
         delete form.dataset.confirmed;
       });
+    });
+
+    /* 7. Edit window whose form was refused: open it again on what was typed ---- */
+    document.querySelectorAll(".modal[data-show-on-load]").forEach(function (editModal) {
+      if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(editModal).show();
     });
   });
 })();

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\BeneficiaryType;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BeneficiaryRequest;
@@ -24,7 +23,6 @@ class BeneficiaryController extends Controller
                 ->orderByDesc('is_active')
                 ->orderBy('name')
                 ->get(),
-            'types' => BeneficiaryType::cases(),
         ]);
     }
 

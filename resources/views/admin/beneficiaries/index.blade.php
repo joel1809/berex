@@ -2,13 +2,16 @@
   <x-page-head title="Bénéficiaires" :breadcrumbs="['Paramétrage', 'Bénéficiaires']" />
   <x-form-errors />
 
+  {{-- Record whose modification was just refused (0: none, or the creation form was sent). --}}
+  @php($editedId = (int) old('editing'))
+
   <div class="row g-3">
     <div class="col-lg-4">
       <form method="POST" action="{{ route('admin.beneficiaries.store') }}" class="card card-pad">
         @csrf
         <h2 class="form-section-title">Nouveau bénéficiaire</h2>
-        <div class="mb-3"><x-input name="name" label="Nom" required /></div>
-        <div class="mb-3"><x-select name="type" label="Type" :options="\App\Enums\BeneficiaryType::options()" placeholder="Choisir..." required /></div>
+        <div class="mb-3"><x-input name="name" label="Nom" :restore="$editedId === 0" required /></div>
+        <div class="mb-3"><x-select name="type" label="Type" :options="\App\Enums\BeneficiaryType::options()" placeholder="Choisir..." :restore="$editedId === 0" required /></div>
         <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Ajouter</button>
       </form>
     </div>
@@ -38,26 +41,16 @@
                           </form>
                         @endif
                       </div>
-                      <div class="modal fade text-start" id="beneficiary-{{ $beneficiary->id }}" tabindex="-1" aria-hidden="true">
+                      <div class="modal fade text-start" id="beneficiary-{{ $beneficiary->id }}" tabindex="-1" aria-hidden="true" @if ($editedId === $beneficiary->id) data-show-on-load @endif>
                         <div class="modal-dialog modal-dialog-centered">
                           <form method="POST" action="{{ route('admin.beneficiaries.update', $beneficiary) }}" class="modal-content">
                             @csrf @method('PUT')
+                            <input type="hidden" name="editing" value="{{ $beneficiary->id }}">
                             <div class="modal-header"><h2 class="modal-title h5">Modifier le bénéficiaire</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
                             <div class="modal-body">
-                              <div class="mb-3"><label class="form-label" for="beneficiary-name-{{ $beneficiary->id }}">Nom <span class="req">*</span></label><input class="form-control" id="beneficiary-name-{{ $beneficiary->id }}" name="name" value="{{ $beneficiary->name }}" required maxlength="255"></div>
-                              <div class="mb-3">
-                                <label class="form-label" for="beneficiary-type-{{ $beneficiary->id }}">Type <span class="req">*</span></label>
-                                <select class="form-select" id="beneficiary-type-{{ $beneficiary->id }}" name="type" required>
-                                  @foreach ($types as $type)
-                                    <option value="{{ $type->value }}" @selected($beneficiary->type === $type)>{{ $type->label() }}</option>
-                                  @endforeach
-                                </select>
-                              </div>
-                              <div class="form-check form-switch">
-                                <input type="hidden" name="is_active" value="0">
-                                <input class="form-check-input" type="checkbox" role="switch" id="beneficiary-active-{{ $beneficiary->id }}" name="is_active" value="1" @checked($beneficiary->is_active)>
-                                <label class="form-check-label" for="beneficiary-active-{{ $beneficiary->id }}">Actif (proposé lors de la saisie des dépenses)</label>
-                              </div>
+                              <div class="mb-3"><x-input name="name" label="Nom" :id="'beneficiary-name-'.$beneficiary->id" :value="$beneficiary->name" :restore="$editedId === $beneficiary->id" required maxlength="255" /></div>
+                              <div class="mb-3"><x-select name="type" label="Type" :id="'beneficiary-type-'.$beneficiary->id" :options="\App\Enums\BeneficiaryType::options()" :value="$beneficiary->type" :restore="$editedId === $beneficiary->id" required /></div>
+                              <x-switch name="is_active" label="Actif (proposé lors de la saisie des dépenses)" :id="'beneficiary-active-'.$beneficiary->id" :checked="$beneficiary->is_active" :restore="$editedId === $beneficiary->id" />
                             </div>
                             <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
                           </form>
