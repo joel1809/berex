@@ -103,15 +103,34 @@ class Product extends Model
         return number_format($quantity, 0, ',', ' ').' '.$this->unitFor($quantity);
     }
 
+    /**
+     * Quantity that can still be sold: the stock without the expired lots. Stock levels and alerts are based on it.
+     * Read once for a whole list with the withSellableQuantity() scope.
+     */
+    public function sellableQuantity(): int
+    {
+        return array_key_exists('sellable_quantity', $this->attributes)
+            ? (int) $this->attributes['sellable_quantity']
+            : (int) $this->batches()->sellable()->sum('quantity');
+    }
+
+    /**
+     * Quantity still in stock in expired lots, waiting to be removed.
+     */
+    public function expiredQuantity(): int
+    {
+        return max(0, $this->stock_quantity - $this->sellableQuantity());
+    }
+
     public function isLowStock(): bool
     {
-        return $this->stock_quantity <= $this->alert_threshold;
+        return $this->sellableQuantity() <= $this->alert_threshold;
     }
 
     public function stockBadgeClass(): string
     {
         return match (true) {
-            $this->stock_quantity === 0 => 'status-danger',
+            $this->sellableQuantity() === 0 => 'status-danger',
             $this->isLowStock() => 'status-warning',
             default => 'status-success',
         };
@@ -120,18 +139,43 @@ class Product extends Model
     public function stockLabel(): string
     {
         return match (true) {
-            $this->stock_quantity === 0 => 'Rupture',
+            $this->sellableQuantity() === 0 => 'Rupture',
             $this->isLowStock() => 'Stock faible',
             default => 'En stock',
         };
     }
 
     /**
+     * Load the sellable quantity of the products with them (sellable_quantity, null without any sellable lot).
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeWithSellableQuantity(Builder $query): void
+    {
+        $query->withSum(['batches as sellable_quantity' => fn (Builder $batches) => $batches->sellable()], 'quantity');
+    }
+
+    /**
+     * Products whose sellable quantity is at or under their alert threshold, those out of stock included.
+     *
      * @param  Builder<Product>  $query
      */
     public function scopeLowStock(Builder $query): void
     {
-        $query->whereColumn('stock_quantity', '<=', 'alert_threshold');
+        $query->where('alert_threshold', '>=', StockBatch::query()
+            ->sellable()
+            ->whereColumn('product_id', 'products.id')
+            ->selectRaw('coalesce(sum(quantity), 0)'));
+    }
+
+    /**
+     * Products with nothing left to sell, even if expired lots are still in stock.
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeOutOfStock(Builder $query): void
+    {
+        $query->whereDoesntHave('batches', fn (Builder $batches) => $batches->sellable());
     }
 
     /**

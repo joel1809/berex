@@ -70,7 +70,7 @@ class DashboardController extends Controller
                 'count' => (int) ($ordersByStatus[$status->value] ?? 0),
             ]),
             'debtors' => $report->debtors(),
-            'lowStockProducts' => Product::query()->active()->lowStock()->orderBy('stock_quantity')->limit(6)->get(),
+            'lowStockProducts' => Product::query()->active()->lowStock()->withSellableQuantity()->orderBy('sellable_quantity')->limit(6)->get(),
             'expiringBatches' => StockBatch::query()->with('product')->expiringWithin(StockBatch::EXPIRY_WARNING_DAYS)->orderBy('expires_at')->limit(6)->get(),
             'recentOrders' => Order::query()->with(['customer', 'contact'])->withSum('payments', 'amount')->latest('ordered_at')->latest('id')->limit(8)->get(),
         ]);

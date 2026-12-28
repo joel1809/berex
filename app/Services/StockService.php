@@ -188,14 +188,6 @@ class StockService
         Product::query()->whereKey($productIds)->orderBy('id')->lockForUpdate()->pluck('id');
     }
 
-    /**
-     * Quantity that can be sold now (lots in stock and not expired).
-     */
-    public function sellableQuantity(Product $product): int
-    {
-        return (int) $product->batches()->sellable()->sum('quantity');
-    }
-
     private function record(Product $product, ?StockBatch $batch, StockMovementType $type, int $quantity, ?User $user, ?string $reason, ?Order $order = null): void
     {
         StockMovement::create([
@@ -208,8 +200,10 @@ class StockService
             'reason' => $reason,
         ]);
 
-        $previousQuantity = (int) Product::query()->whereKey($product->id)->lockForUpdate()->value('stock_quantity');
-        $stockQuantity = (int) $product->batches()->lockForUpdate()->sum('quantity');
+        $batches = $product->batches()->lockForUpdate()->get(['id', 'quantity', 'expires_at']);
+        $stockQuantity = (int) $batches->sum('quantity');
+        $sellableQuantity = (int) $batches->reject(fn (StockBatch $lot): bool => $lot->isExpired())->sum('quantity');
+        $sellableChange = $batch === null || $batch->isExpired() ? 0 : $quantity;
 
         Product::query()->whereKey($product->id)->update(['stock_quantity' => $stockQuantity]);
         $product->forceFill(['stock_quantity' => $stockQuantity])->syncOriginalAttribute('stock_quantity');
@@ -219,6 +213,6 @@ class StockService
             DB::afterCommit(fn () => Arrival::query()->find($arrivalId)?->syncArchiveState());
         }
 
-        $this->stockAlerts->checkThresholdCrossed($product, $previousQuantity);
+        $this->stockAlerts->checkThresholdCrossed($product, $sellableQuantity - $sellableChange);
     }
 }

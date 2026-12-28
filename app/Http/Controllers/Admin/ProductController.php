@@ -18,11 +18,12 @@ class ProductController extends Controller
     {
         $products = Product::query()
             ->with('category')
+            ->withSellableQuantity()
             ->search($request->query('q'))
             ->when($request->query('category'), fn ($query, $categoryId) => $query->where('category_id', $categoryId))
             ->when(ProductType::tryFrom((string) $request->query('type')), fn ($query, $type) => $query->where('type', $type))
             ->when($request->query('stock') === 'low', fn ($query) => $query->lowStock())
-            ->when($request->query('stock') === 'out', fn ($query) => $query->where('stock_quantity', 0))
+            ->when($request->query('stock') === 'out', fn ($query) => $query->outOfStock())
             ->when($request->query('status') === 'inactive', fn ($query) => $query->where('is_active', false))
             ->when($request->query('status') === 'active', fn ($query) => $query->active())
             ->orderBy('name')
@@ -34,8 +35,8 @@ class ProductController extends Controller
             'categories' => Category::query()->orderBy('name')->get(),
             'stats' => [
                 'total' => Product::query()->count(),
-                'low' => Product::query()->active()->lowStock()->where('stock_quantity', '>', 0)->count(),
-                'out' => Product::query()->active()->where('stock_quantity', 0)->count(),
+                'low' => Product::query()->active()->lowStock()->whereHas('batches', fn ($batches) => $batches->sellable())->count(),
+                'out' => Product::query()->active()->outOfStock()->count(),
                 'inactive' => Product::query()->where('is_active', false)->count(),
             ],
         ]);
@@ -58,7 +59,7 @@ class ProductController extends Controller
 
     public function show(Product $product): View
     {
-        $product->load('category');
+        $product->load('category')->loadSum(['batches as sellable_quantity' => fn ($batches) => $batches->sellable()], 'quantity');
 
         return view('admin.products.show', [
             'product' => $product,

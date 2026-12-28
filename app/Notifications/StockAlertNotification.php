@@ -31,7 +31,7 @@ class StockAlertNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $company = config('berex.company.name');
-        $quantity = $this->product->quantityLabel($this->product->stock_quantity);
+        $quantity = $this->product->quantityLabel($this->product->sellableQuantity());
 
         $message = (new MailMessage)
             ->greeting('Bonjour '.$notifiable->name.',')

@@ -46,7 +46,7 @@
     <x-kpi icon="bi-truck" label="Arrivages en cours" :value="$stats['openArrivals']" meta="Pas encore entièrement vendus" :href="route('admin.arrivals.index')" />
     <x-kpi icon="bi-people" label="Clients" :value="$stats['customers']" :meta="$stats['customersByType']" :href="route('admin.customers.index')" />
     <x-kpi icon="bi-capsule" label="Produits actifs" :value="$stats['products']" meta="Au catalogue" :href="route('admin.products.index')" />
-    <x-kpi icon="bi-exclamation-triangle" label="Stock faible / rupture" :value="$stats['lowStock']" meta="Sous le seuil d'alerte" :href="route('admin.products.index', ['stock' => 'low', 'status' => 'active'])" />
+    <x-kpi icon="bi-exclamation-triangle" label="Stock faible / rupture" :value="$stats['lowStock']" meta="Sous le seuil, hors lots périmés" :href="route('admin.products.index', ['stock' => 'low', 'status' => 'active'])" />
     <x-kpi icon="bi-calendar-x" label="Lots à surveiller" :value="$stats['expiringBatches']" :meta="'Périmés ou < '.\App\Models\StockBatch::EXPIRY_WARNING_DAYS.' jours'" :href="route('admin.stock.batches', ['expiry' => 'watch'])" />
   </section>
 
@@ -98,12 +98,12 @@
         @else
           <div class="table-responsive">
             <table class="table data-table mb-0">
-              <thead><tr><th>Produit</th><th class="text-end">Stock</th><th class="text-end">Seuil</th><th></th></tr></thead>
+              <thead><tr><th>Produit</th><th class="text-end">Stock vendable</th><th class="text-end">Seuil</th><th></th></tr></thead>
               <tbody>
                 @foreach ($lowStockProducts as $product)
                   <tr>
                     <td><a href="{{ route('admin.products.show', $product) }}" class="cell-main d-block">{{ $product->name }}</a></td>
-                    <td class="text-end"><x-status :class="$product->stockBadgeClass()" :label="$product->quantityLabel($product->stock_quantity)" /></td>
+                    <td class="text-end"><x-status :class="$product->stockBadgeClass()" :label="$product->quantityLabel($product->sellableQuantity())" /></td>
                     <td class="text-end">{{ $product->alert_threshold }}</td>
                     <td class="text-end"><a href="{{ route('admin.stock.entries.create', ['product' => $product->id]) }}" class="icon-btn" title="Réapprovisionner" aria-label="Réapprovisionner"><i class="bi bi-box-arrow-in-down"></i></a></td>
                   </tr>

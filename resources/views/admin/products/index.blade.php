@@ -6,8 +6,8 @@
 
   <section class="row g-3 mb-4" aria-label="Chiffres clés">
     <x-kpi icon="bi-capsule" label="Produits" :value="$stats['total']" meta="Au catalogue" :href="route('admin.products.index')" />
-    <x-kpi icon="bi-exclamation-triangle" label="Stock faible" :value="$stats['low']" meta="Sous le seuil d'alerte" :href="route('admin.products.index', ['stock' => 'low', 'status' => 'active'])" />
-    <x-kpi icon="bi-x-octagon" label="En rupture" :value="$stats['out']" meta="Stock à zéro" :href="route('admin.products.index', ['stock' => 'out', 'status' => 'active'])" />
+    <x-kpi icon="bi-exclamation-triangle" label="Stock faible" :value="$stats['low']" meta="Sous le seuil, hors lots périmés" :href="route('admin.products.index', ['stock' => 'low', 'status' => 'active'])" />
+    <x-kpi icon="bi-x-octagon" label="En rupture" :value="$stats['out']" meta="Plus rien à vendre" :href="route('admin.products.index', ['stock' => 'out', 'status' => 'active'])" />
     <x-kpi icon="bi-eye-slash" label="Désactivés" :value="$stats['inactive']" meta="Non visibles des clients" :href="route('admin.products.index', ['status' => 'inactive'])" />
   </section>
 
@@ -56,7 +56,7 @@
                 </td>
                 <td>{{ $product->category?->name ?? '—' }}</td>
                 <td class="text-end">@money($product->unit_price) <span class="cell-sub">/ {{ $product->unit }}</span></td>
-                <td class="text-end fw-semibold">{{ number_format($product->stock_quantity, 0, ',', ' ') }} <span class="cell-sub fw-normal text-nowrap">(seuil {{ $product->alert_threshold }})</span></td>
+                <td class="text-end fw-semibold">{{ number_format($product->stock_quantity, 0, ',', ' ') }} <span class="cell-sub fw-normal text-nowrap">(seuil {{ $product->alert_threshold }})</span>@if ($product->expiredQuantity() > 0)<div class="cell-sub fw-normal text-nowrap">dont {{ number_format($product->expiredQuantity(), 0, ',', ' ') }} périmé(s)</div>@endif</td>
                 <td><x-status :class="$product->stockBadgeClass()" :label="$product->stockLabel()" /></td>
                 <td>
                   <div class="d-flex justify-content-end gap-1">
