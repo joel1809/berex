@@ -2,17 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\TreasuryAccount;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\SupplierPaymentRequest;
-use App\Models\Supplier;
 use App\Models\SupplierPayment;
 use App\Services\SupplierAccountService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Supplier debts: purchases received minus payments made.
+ * Payments made to suppliers: arrivals are paid automatically, there is no supplier debt to follow.
  */
 class SupplierPaymentController extends Controller
 {
@@ -20,27 +18,16 @@ class SupplierPaymentController extends Controller
 
     public function index(): View
     {
-        $balances = $this->supplierAccounts->balances();
-
         return view('admin.accounting.suppliers', [
-            'balances' => $balances,
-            'totalDue' => (float) $balances->where('due', '>', 0)->sum('due'),
+            'totals' => $this->supplierAccounts->totalsBySupplier(),
+            'unsettledArrivals' => $this->supplierAccounts->unsettledArrivals(),
             'payments' => SupplierPayment::query()->with(['supplier', 'arrival', 'recordedBy'])->latest('paid_at')->latest('id')->paginate(15),
-            'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
-            'accounts' => TreasuryAccount::options(),
         ]);
     }
 
-    public function store(SupplierPaymentRequest $request): RedirectResponse
+    public function destroy(Request $request, SupplierPayment $payment): RedirectResponse
     {
-        $this->supplierAccounts->recordPayment($request->validated(), $request->user());
-
-        return back()->with('success', 'Paiement fournisseur enregistré.');
-    }
-
-    public function destroy(SupplierPayment $payment): RedirectResponse
-    {
-        $payment->delete();
+        $this->supplierAccounts->deletePayment($payment, $request->user());
 
         return back()->with('success', 'Paiement fournisseur supprimé.');
     }

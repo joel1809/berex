@@ -12,7 +12,7 @@ use App\Models\ExpenseType;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Services\ArrivalService;
-use App\Services\TreasuryService;
+use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -53,9 +53,10 @@ class ArrivalController extends Controller
     public function create(): View
     {
         return view('admin.arrivals.form', [
-            'arrival' => new Arrival(['received_at' => today()]),
+            'arrival' => new Arrival(['received_at' => today(), 'account' => TreasuryAccount::Bank]),
             'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
             'products' => Product::query()->orderBy('name')->get(['id', 'name', 'reference', 'unit']),
+            'expenseTypes' => ExpenseType::query()->chargeableToArrivals()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -63,10 +64,19 @@ class ArrivalController extends Controller
     {
         $arrival = $this->arrivalService->create($request->validated(), $request->user());
         $receivedCount = count($request->validated('items') ?? []);
+        $expenseCount = count($request->validated('expenses') ?? []);
+        $purchasePaid = (float) $arrival->supplierPayments()->sum('amount');
 
-        return redirect()->route('admin.arrivals.show', $arrival)->with('success', $receivedCount > 0
-            ? "{$arrival->label} créée avec {$receivedCount} produit(s) reçu(s)."
-            : "{$arrival->label} créée. Ajoutez maintenant les produits reçus.");
+        $contents = implode(' et ', array_filter([
+            $receivedCount > 0 ? "{$receivedCount} produit(s) reçu(s)" : null,
+            $expenseCount > 0 ? "{$expenseCount} charge(s)" : null,
+        ]));
+
+        return redirect()->route('admin.arrivals.show', $arrival)->with('success', implode(' ', array_filter([
+            $contents === '' ? "{$arrival->label} créée." : "{$arrival->label} créée avec {$contents}.",
+            $purchasePaid > 0 ? 'Achat payé : '.Money::format($purchasePaid)." ({$arrival->account->label()})." : null,
+            $receivedCount === 0 ? 'Ajoutez maintenant les produits reçus.' : null,
+        ])));
     }
 
     public function show(Arrival $arrival): View
@@ -91,7 +101,7 @@ class ArrivalController extends Controller
 
     public function update(ArrivalRequest $request, Arrival $arrival): RedirectResponse
     {
-        $this->arrivalService->update($arrival, $request->validated());
+        $this->arrivalService->update($arrival, $request->validated(), $request->user());
 
         return redirect()->route('admin.arrivals.show', $arrival)->with('success', 'Arrivage mis à jour.');
     }
@@ -103,13 +113,9 @@ class ArrivalController extends Controller
         return redirect()->route('admin.arrivals.index')->with('success', "{$arrival->label} supprimée.");
     }
 
-    public function storeExpense(ArrivalExpenseRequest $request, Arrival $arrival, TreasuryService $treasury): RedirectResponse
+    public function storeExpense(ArrivalExpenseRequest $request, Arrival $arrival): RedirectResponse
     {
-        $data = $request->expenseAttributes();
-        $treasury->withoutOverdraft(
-            [[TreasuryAccount::from($data['account']), $data['spent_at']]],
-            fn (): ArrivalExpense => $arrival->expenses()->create($data),
-        );
+        $this->arrivalService->addExpenses($arrival, [$request->validated()]);
 
         return back()->with('success', 'Charge ajoutée.');
     }

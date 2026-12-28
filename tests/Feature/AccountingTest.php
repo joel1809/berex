@@ -20,7 +20,6 @@ use App\Models\User;
 use App\Services\IncomeStatementService;
 use App\Services\OrderService;
 use App\Services\StockService;
-use App\Services\SupplierAccountService;
 use App\Services\TreasuryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,7 +47,8 @@ class AccountingTest extends TestCase
 
         $this->actingAs($manager)->get(route('admin.accounting.treasury'))->assertForbidden();
         $this->actingAs($manager)->post(route('admin.accounting.entries.store'), [])->assertForbidden();
-        $this->actingAs($manager)->post(route('admin.accounting.supplier-payments.store'), [])->assertForbidden();
+        $this->actingAs($manager)->get(route('admin.accounting.suppliers'))->assertForbidden();
+        $this->actingAs($manager)->delete(route('admin.accounting.supplier-payments.destroy', SupplierPayment::factory()->create()))->assertForbidden();
         $this->actingAs(User::factory()->admin()->create())->get(route('admin.accounting.treasury'))->assertOk();
     }
 
@@ -128,48 +128,6 @@ class AccountingTest extends TestCase
             ->assertOk()
             ->assertSee('Salaires')
             ->assertDontSee('Retrait de l');
-    }
-
-    public function test_supplier_debts_follow_purchases_received_and_payments_made(): void
-    {
-        $admin = User::factory()->admin()->create();
-        $supplier = Supplier::factory()->create();
-        $arrival = Arrival::factory()->create(['supplier_id' => $supplier->id]);
-        StockBatch::factory()->create(['arrival_id' => $arrival->id, 'supplier_id' => $supplier->id, 'quantity_received' => 100, 'quantity' => 100, 'unit_cost' => 500]);
-        $this->openAccounts();
-
-        $this->actingAs($admin)->post(route('admin.accounting.supplier-payments.store'), [
-            'arrival_id' => $arrival->id, 'account' => 'banque', 'amount' => 30000, 'paid_at' => today()->toDateString(), 'reference' => 'VIR-1',
-        ])->assertSessionHas('success');
-
-        $payment = SupplierPayment::query()->sole();
-        $this->assertTrue($payment->supplier->is($supplier));
-        $this->assertSame($admin->id, $payment->recorded_by);
-
-        $balance = app(SupplierAccountService::class)->balances()->sole();
-        $this->assertSame(50000.0, $balance['purchases']);
-        $this->assertSame(30000.0, $balance['paid']);
-        $this->assertSame(20000.0, $balance['due']);
-
-        $this->actingAs($admin)->get(route('admin.arrivals.show', $arrival))->assertOk()->assertSee('Règlement fournisseur');
-        $this->actingAs($admin)->get(route('admin.accounting.suppliers'))->assertOk()->assertSee($supplier->name);
-    }
-
-    public function test_a_payment_cannot_settle_an_arrival_of_another_supplier(): void
-    {
-        $admin = User::factory()->admin()->create();
-        $arrival = Arrival::factory()->create(['supplier_id' => Supplier::factory()->create()->id]);
-        $orphanArrival = Arrival::factory()->create();
-
-        $this->actingAs($admin)->post(route('admin.accounting.supplier-payments.store'), [
-            'supplier_id' => Supplier::factory()->create()->id, 'arrival_id' => $arrival->id, 'account' => 'banque', 'amount' => 1000, 'paid_at' => today()->toDateString(),
-        ])->assertSessionHas('error');
-
-        $this->actingAs($admin)->post(route('admin.accounting.supplier-payments.store'), [
-            'arrival_id' => $orphanArrival->id, 'account' => 'banque', 'amount' => 1000, 'paid_at' => today()->toDateString(),
-        ])->assertSessionHas('error');
-
-        $this->assertDatabaseCount('supplier_payments', 0);
     }
 
     public function test_a_supplier_who_was_paid_cannot_be_deleted(): void

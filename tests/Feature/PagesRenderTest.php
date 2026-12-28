@@ -38,6 +38,7 @@ class PagesRenderTest extends TestCase
         $admin = User::where('email', 'admin@berex.test')->sole();
         $arrival = app(ArrivalService::class)->create([
             'supplier_id' => Supplier::factory()->create()->id,
+            'account' => 'banque',
             'ordered_at' => today()->subWeek()->toDateString(),
             'received_at' => today()->toDateString(),
         ], $admin);

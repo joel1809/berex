@@ -29,19 +29,6 @@ class ArrivalExpenseRequest extends FormRequest
     }
 
     /**
-     * The attributes to save on the arrival expense.
-     *
-     * @return array<string, mixed>
-     */
-    public function expenseAttributes(): array
-    {
-        $attributes = $this->validated();
-        $attributes['label'] ??= ExpenseType::query()->findOrFail($attributes['expense_type_id'])->name;
-
-        return $attributes;
-    }
-
-    /**
      * @return array<string, string>
      */
     public function attributes(): array

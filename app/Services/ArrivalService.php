@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Enums\StockMovementType;
+use App\Enums\TreasuryAccount;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Arrival;
+use App\Models\ExpenseType;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\StockBatch;
@@ -17,13 +19,14 @@ use Illuminate\Support\Facades\DB;
 
 class ArrivalService
 {
-    public function __construct(private StockService $stockService) {}
+    public function __construct(private StockService $stockService, private TreasuryService $treasury, private SupplierAccountService $supplierAccounts) {}
 
     /**
      * Open a new supplier order, numbered from 1 each year ("Commande 3 – 2027"), and put the products
      * it brought in stock: each line becomes a lot of the arrival, received on the arrival date.
+     * The purchase and the charges are paid at once: nothing is created if an account lacks the money.
      *
-     * @param  array{supplier_id?: ?int, ordered_at?: ?string, received_at: string, notes?: ?string, items?: ?array<int, array{product_id: int, lot_number: string, quantity: int, expires_at?: ?string, unit_cost?: ?float}>}  $data
+     * @param  array{supplier_id?: ?int, account: string, ordered_at?: ?string, received_at: string, notes?: ?string, items?: ?array<int, array{product_id: int, lot_number: string, quantity: int, expires_at?: ?string, unit_cost?: ?float}>, expenses?: ?array<int, array{expense_type_id: int, label?: ?string, amount: float, account: string, spent_at: string}>}  $data
      */
     public function create(array $data, ?User $user): Arrival
     {
@@ -35,6 +38,7 @@ class ArrivalService
                 'year' => $year,
                 'number' => $lastNumber + 1,
                 'supplier_id' => $data['supplier_id'] ?? null,
+                'account' => $data['account'],
                 'ordered_at' => $data['ordered_at'] ?? null,
                 'received_at' => $data['received_at'],
                 'notes' => $data['notes'] ?? null,
@@ -53,20 +57,79 @@ class ArrivalService
                 ], $user);
             }
 
+            $this->supplierAccounts->settle($arrival, $user);
+            $this->addExpenses($arrival, $data['expenses'] ?? []);
+
             return $arrival;
         });
     }
 
     /**
-     * Update an arrival; its lots and the payments made for it follow a change of supplier
-     * so that the supplier accounts stay right. An arrival moved to another year takes the next number
+     * Record charges of the arrival (transport, taxes...), paid from the treasury accounts.
+     * A charge without a label takes the name of its type.
+     *
+     * @param  array<int, array{expense_type_id: int, label?: ?string, amount: float, account: string, spent_at: string}>  $expenses
+     */
+    public function addExpenses(Arrival $arrival, array $expenses): void
+    {
+        if ($expenses === []) {
+            return;
+        }
+
+        $typeNames = ExpenseType::query()->findMany(array_column($expenses, 'expense_type_id'))->pluck('name', 'id');
+
+        $this->treasury->withoutOverdraft(
+            array_map(fn (array $expense): array => [TreasuryAccount::from($expense['account']), $expense['spent_at']], $expenses),
+            fn () => $arrival->expenses()->createMany(array_map(
+                fn (array $expense): array => [...$expense, 'label' => $expense['label'] ?? $typeNames[$expense['expense_type_id']]],
+                $expenses,
+            )),
+        );
+    }
+
+    /**
+     * Receive a lot, in an arrival or not. The purchase cost of an arrival is paid at once;
+     * a lot outside any arrival (such as the stock already held) moves no money.
+     *
+     * @param  array{lot_number: string, quantity: int, expires_at?: ?string, arrival_id?: ?int, supplier_id?: ?int, unit_cost?: ?float, received_at?: ?string, reason?: ?string}  $data
+     */
+    public function receiveLot(Product $product, array $data, ?User $user): StockBatch
+    {
+        return DB::transaction(function () use ($product, $data, $user): StockBatch {
+            $batch = $this->stockService->receive($product, $data, $user);
+
+            if ($batch->arrival !== null) {
+                $this->supplierAccounts->settle($batch->arrival, $user);
+            }
+
+            return $batch;
+        });
+    }
+
+    /**
+     * Correct the purchase cost of a lot already received; the payment of its arrival follows.
+     */
+    public function updateLotCost(StockBatch $batch, float|string|null $unitCost, ?User $user): void
+    {
+        DB::transaction(function () use ($batch, $unitCost, $user): void {
+            $batch->update(['unit_cost' => $unitCost]);
+
+            if ($batch->arrival !== null) {
+                $this->supplierAccounts->settle($batch->arrival, $user);
+            }
+        });
+    }
+
+    /**
+     * Update an arrival; its lots and the payments made for it follow a change of supplier, and its automatic payment
+     * follows a change of account or arrival date. An arrival moved to another year takes the next number
      * of that year, since arrivals are numbered from 1 each year.
      *
-     * @param  array{supplier_id?: ?int, ordered_at?: ?string, received_at: string, notes?: ?string}  $data
+     * @param  array{supplier_id?: ?int, account: string, ordered_at?: ?string, received_at: string, notes?: ?string}  $data
      */
-    public function update(Arrival $arrival, array $data): Arrival
+    public function update(Arrival $arrival, array $data, ?User $user): Arrival
     {
-        return DB::transaction(function () use ($arrival, $data): Arrival {
+        return DB::transaction(function () use ($arrival, $data, $user): Arrival {
             $year = (int) Carbon::parse($data['received_at'])->format('Y');
 
             if ($year !== $arrival->year) {
@@ -76,16 +139,16 @@ class ArrivalService
 
             $arrival->update($data);
 
-            if (! $arrival->wasChanged('supplier_id')) {
-                return $arrival;
+            if ($arrival->wasChanged('supplier_id')) {
+                if ($arrival->supplier_id === null && $arrival->supplierPayments()->exists()) {
+                    throw new BusinessRuleException('Cet arrivage a déjà été payé à son fournisseur : choisissez un autre fournisseur au lieu de le retirer.');
+                }
+
+                $arrival->batches()->update(['supplier_id' => $arrival->supplier_id]);
+                $arrival->supplierPayments()->update(['supplier_id' => $arrival->supplier_id]);
             }
 
-            if ($arrival->supplier_id === null && $arrival->supplierPayments()->exists()) {
-                throw new BusinessRuleException('Cet arrivage a déjà été payé à son fournisseur : choisissez un autre fournisseur au lieu de le retirer.');
-            }
-
-            $arrival->batches()->update(['supplier_id' => $arrival->supplier_id]);
-            $arrival->supplierPayments()->update(['supplier_id' => $arrival->supplier_id]);
+            $this->supplierAccounts->settle($arrival, $user);
 
             return $arrival;
         });

@@ -154,34 +154,28 @@
           <ul class="info-list">
             <li><span>Valeur d'achat</span><strong>@money($summary['purchaseCost'])</strong></li>
             <li><span>Déjà payé</span><strong>@money($summary['supplierPaid'])</strong></li>
-            <li><span>Reste à payer</span><strong @class(['text-danger' => $summary['supplierDue'] > 0, 'text-success' => $summary['supplierDue'] <= 0])>@money(max($summary['supplierDue'], 0))</strong></li>
+            @if ($summary['supplierDue'] >= (float) \App\Support\Money::step())
+              <li><span>Reste à payer</span><strong class="text-danger">@money($summary['supplierDue'])</strong></li>
+            @endif
           </ul>
           @foreach ($arrival->supplierPayments->sortBy('paid_at') as $supplierPayment)
             <div class="d-flex justify-content-between align-items-center small border-top pt-2 mt-2">
               <span>{{ $supplierPayment->paid_at->format('d/m/Y') }} · {{ $supplierPayment->account->label() }}@if ($supplierPayment->reference) · {{ $supplierPayment->reference }}@endif</span>
               <span class="d-flex align-items-center gap-2">
                 <strong>@money($supplierPayment->amount)</strong>
-                <form method="POST" action="{{ route('admin.accounting.supplier-payments.destroy', $supplierPayment) }}" data-confirm="Supprimer ce paiement fournisseur ?" data-confirm-class="btn-danger" data-confirm-label="Supprimer">
-                  @csrf @method('DELETE')
-                  <button type="submit" class="icon-btn text-danger" aria-label="Supprimer" title="Supprimer"><i class="bi bi-trash"></i></button>
-                </form>
+                @unless ($supplierPayment->is_automatic)
+                  <form method="POST" action="{{ route('admin.accounting.supplier-payments.destroy', $supplierPayment) }}" data-confirm="Supprimer ce paiement fournisseur ?" data-confirm-class="btn-danger" data-confirm-label="Supprimer">
+                    @csrf @method('DELETE')
+                    <button type="submit" class="icon-btn text-danger" aria-label="Supprimer" title="Supprimer"><i class="bi bi-trash"></i></button>
+                  </form>
+                @endunless
               </span>
             </div>
           @endforeach
-          @if ($arrival->supplier_id)
-            <form method="POST" action="{{ route('admin.accounting.supplier-payments.store') }}" class="border-top pt-3 mt-3">
-              @csrf
-              <input type="hidden" name="arrival_id" value="{{ $arrival->id }}">
-              <div class="row g-2">
-                <div class="col-6"><x-input name="amount" id="supplier_amount" type="number" step="{{ \App\Support\Money::step() }}" min="{{ \App\Support\Money::step() }}" label="Montant" :value="$summary['supplierDue'] > 0 ? $summary['supplierDue'] : null" required /></div>
-                <div class="col-6"><x-input name="paid_at" type="date" label="Date" :value="today()->toDateString()" :max="today()->toDateString()" required /></div>
-                <div class="col-6"><x-select name="account" id="supplier_account" label="Payé depuis" :options="\App\Enums\TreasuryAccount::options()" :value="\App\Enums\TreasuryAccount::Bank" required /></div>
-                <div class="col-6"><x-input name="reference" label="Référence" /></div>
-                <div class="col-12"><button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-cash-coin me-1"></i>Payer le fournisseur</button></div>
-              </div>
-            </form>
+          @if ($summary['supplierDue'] >= (float) \App\Support\Money::step())
+            <p class="small text-secondary mt-2 mb-0">Arrivage enregistré avant le paiement automatique : <a href="{{ route('admin.arrivals.edit', $arrival) }}">modifiez-le</a> et enregistrez pour le régler.</p>
           @else
-            <p class="small text-secondary mt-2 mb-0">Indiquez le fournisseur de cet arrivage pour enregistrer un paiement.</p>
+            <p class="small text-secondary mt-2 mb-0">Payé automatiquement ; le paiement suit le coût des produits reçus.</p>
           @endif
         </section>
       @endif

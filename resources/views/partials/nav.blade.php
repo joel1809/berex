@@ -44,7 +44,7 @@
     <a href="{{ route('admin.accounting.entries.index', ['type' => 'depense']) }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.entries.*') && ! $incomeEntriesActive])>Mes dépenses</a>
     <a href="{{ route('admin.accounting.entries.index', ['type' => 'recette']) }}" @class(['sub-link', 'active' => $incomeEntriesActive])>Entrées de caisse</a>
     <a href="{{ route('admin.accounting.treasury') }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.treasury')])>Soldes &amp; journal</a>
-    <a href="{{ route('admin.accounting.suppliers') }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.suppliers')])>Dettes fournisseurs</a>
+    <a href="{{ route('admin.accounting.suppliers') }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.suppliers')])>Paiements fournisseurs</a>
     <a href="{{ route('admin.accounting.income-statement') }}" @class(['sub-link', 'active' => request()->routeIs('admin.accounting.income-statement')])>Compte de résultat</a>
   </div>
 @endif

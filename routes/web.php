@@ -81,7 +81,6 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function (): void {
             Route::post('virements', [Admin\CashTransferController::class, 'store'])->name('transfers.store');
             Route::delete('virements/{transfer}', [Admin\CashTransferController::class, 'destroy'])->name('transfers.destroy');
             Route::get('fournisseurs', [Admin\SupplierPaymentController::class, 'index'])->name('suppliers');
-            Route::post('fournisseurs/paiements', [Admin\SupplierPaymentController::class, 'store'])->name('supplier-payments.store');
             Route::delete('fournisseurs/paiements/{payment}', [Admin\SupplierPaymentController::class, 'destroy'])->name('supplier-payments.destroy');
             Route::get('resultat', Admin\IncomeStatementController::class)->name('income-statement');
         });

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TreasuryAccount;
 use Database\Factories\ArrivalFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,9 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A supplier order received in stock, numbered per year ("Commande 1 – 2027").
- * It is archived automatically once all of its lots are empty.
+ * It is paid to its supplier from its account as soon as it is recorded, and archived automatically once all of its lots are empty.
  */
-#[Fillable(['year', 'number', 'supplier_id', 'ordered_at', 'received_at', 'notes', 'created_by', 'closed_at'])]
+#[Fillable(['year', 'number', 'supplier_id', 'account', 'ordered_at', 'received_at', 'notes', 'created_by', 'closed_at'])]
 class Arrival extends Model
 {
     /** @use HasFactory<ArrivalFactory> */
@@ -29,6 +30,7 @@ class Arrival extends Model
         return [
             'year' => 'integer',
             'number' => 'integer',
+            'account' => TreasuryAccount::class,
             'ordered_at' => 'date',
             'received_at' => 'date',
             'closed_at' => 'datetime',

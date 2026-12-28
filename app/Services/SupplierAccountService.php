@@ -2,79 +2,100 @@
 
 namespace App\Services;
 
-use App\Enums\TreasuryAccount;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Arrival;
 use App\Models\StockBatch;
-use App\Models\Supplier;
 use App\Models\SupplierPayment;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * What the company owes its suppliers: the purchase cost of the lots received from them, minus what was paid.
+ * Payments to suppliers. There is no credit with them: an arrival is paid as soon as it is recorded.
  */
 class SupplierAccountService
 {
     public function __construct(private TreasuryService $treasury) {}
 
     /**
-     * Suppliers with purchases or payments, largest debt first.
-     *
-     * @return Collection<int, array{supplier: Supplier, purchases: float, paid: float, due: float}>
+     * Keep the automatic payment of an arrival equal to its purchase cost (minus what was paid by hand before payments
+     * were automatic), taken from the arrival's account on the day it arrived. Refused if the account lacks the money.
      */
-    public function balances(): Collection
+    public function settle(Arrival $arrival, ?User $user): void
     {
-        $purchases = StockBatch::query()
-            ->whereNotNull('supplier_id')
-            ->selectRaw('supplier_id, sum(quantity_received * coalesce(unit_cost, 0)) as total')
-            ->groupBy('supplier_id')
-            ->pluck('total', 'supplier_id');
+        DB::transaction(function () use ($arrival, $user): void {
+            $arrival = Arrival::query()->lockForUpdate()->findOrFail($arrival->id);
+            $payment = $arrival->supplierPayments()->where('is_automatic', true)->first();
+            $purchaseCost = (float) $arrival->batches()->selectRaw('coalesce(sum(quantity_received * coalesce(unit_cost, 0)), 0) as total')->value('total');
+            $paidByHand = (float) $arrival->supplierPayments()->where('is_automatic', false)->sum('amount');
+            $amount = round($purchaseCost - $paidByHand, (int) config('berex.currency_decimals'));
 
-        $payments = SupplierPayment::query()
-            ->selectRaw('supplier_id, sum(amount) as total')
-            ->groupBy('supplier_id')
-            ->pluck('total', 'supplier_id');
+            if ($amount <= 0) {
+                $payment?->delete();
 
-        $supplierIds = $purchases->keys()->merge($payments->keys())->unique();
+                return;
+            }
 
-        return Supplier::query()->findMany($supplierIds)
-            ->map(fn (Supplier $supplier): array => [
-                'supplier' => $supplier,
-                'purchases' => (float) ($purchases[$supplier->id] ?? 0),
-                'paid' => (float) ($payments[$supplier->id] ?? 0),
-                'due' => (float) ($purchases[$supplier->id] ?? 0) - (float) ($payments[$supplier->id] ?? 0),
-            ])
-            ->sortByDesc('due')
-            ->values();
+            $payment ??= new SupplierPayment(['arrival_id' => $arrival->id, 'is_automatic' => true, 'recorded_by' => $user?->id]);
+            $payment->fill([
+                'supplier_id' => $arrival->supplier_id,
+                'account' => $arrival->account,
+                'amount' => $amount,
+                'paid_at' => $arrival->received_at,
+            ]);
+
+            $this->treasury->withoutOverdraft([[$arrival->account, $arrival->received_at]], fn (): bool => $payment->save());
+        });
     }
 
     /**
-     * Record a payment to a supplier; when it settles an arrival, the arrival must come from that supplier.
-     *
-     * @param  array{supplier_id?: ?int, arrival_id?: ?int, account: string, amount: float|string, paid_at: string, reference?: ?string}  $data
+     * Remove a payment entered by hand. If it was for an arrival, the automatic payment takes over its amount.
      */
-    public function recordPayment(array $data, User $user): SupplierPayment
+    public function deletePayment(SupplierPayment $payment, User $user): void
     {
-        $arrival = isset($data['arrival_id']) ? Arrival::query()->findOrFail($data['arrival_id']) : null;
-        $supplierId = $data['supplier_id'] ?? $arrival?->supplier_id;
-
-        if ($supplierId === null) {
-            throw new BusinessRuleException('Indiquez d\'abord le fournisseur de cet arrivage pour pouvoir le payer.');
+        if ($payment->is_automatic) {
+            throw new BusinessRuleException('Ce paiement suit le coût d\'achat de l\'arrivage : corrigez plutôt le coût des produits reçus.');
         }
 
-        if ($arrival !== null && $arrival->supplier_id !== (int) $supplierId) {
-            throw new BusinessRuleException('Cet arrivage ne provient pas de ce fournisseur.');
-        }
+        DB::transaction(function () use ($payment, $user): void {
+            $payment->delete();
 
-        return $this->treasury->withoutOverdraft([[TreasuryAccount::from($data['account']), $data['paid_at']]], fn (): SupplierPayment => SupplierPayment::create([
-            'supplier_id' => $supplierId,
-            'arrival_id' => $arrival?->id,
-            'account' => $data['account'],
-            'amount' => $data['amount'],
-            'paid_at' => $data['paid_at'],
-            'reference' => $data['reference'] ?? null,
-            'recorded_by' => $user->id,
-        ]));
+            if ($payment->arrival !== null) {
+                $this->settle($payment->arrival, $user);
+            }
+        });
+    }
+
+    /**
+     * What each supplier was paid, largest total first; payments of arrivals without a supplier come under a null one.
+     *
+     * @return Collection<int, SupplierPayment> with the supplier loaded, payments_count and total_paid
+     */
+    public function totalsBySupplier(): Collection
+    {
+        return SupplierPayment::query()
+            ->with('supplier')
+            ->selectRaw('supplier_id, count(*) as payments_count, sum(amount) as total_paid')
+            ->groupBy('supplier_id')
+            ->orderByDesc('total_paid')
+            ->get();
+    }
+
+    /**
+     * Arrivals recorded before payments were automatic and not fully paid; saving them again settles them.
+     *
+     * @return Collection<int, Arrival> with purchase_cost and supplier_payments_sum_amount
+     */
+    public function unsettledArrivals(): Collection
+    {
+        return Arrival::query()
+            ->select('arrivals.*')
+            ->selectSub(StockBatch::query()->selectRaw('sum(quantity_received * coalesce(unit_cost, 0))')->whereColumn('arrival_id', 'arrivals.id'), 'purchase_cost')
+            ->withSum('supplierPayments', 'amount')
+            ->orderBy('received_at')
+            ->get()
+            ->filter(fn (Arrival $arrival): bool => (float) $arrival->purchase_cost - (float) $arrival->supplier_payments_sum_amount >= (float) Money::step())
+            ->values();
     }
 }

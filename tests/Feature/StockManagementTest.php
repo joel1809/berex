@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CashEntryCategory;
 use App\Enums\StockMovementType;
+use App\Enums\TreasuryAccount;
 use App\Models\Arrival;
+use App\Models\CashEntry;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\StockBatch;
@@ -64,6 +67,7 @@ class StockManagementTest extends TestCase
     {
         $arrival = Arrival::factory()->create();
         $batch = StockBatch::factory()->create(['arrival_id' => $arrival->id, 'quantity' => 30, 'quantity_received' => 30, 'unit_cost' => 1000]);
+        CashEntry::factory()->income(CashEntryCategory::OpeningBalance)->create(['account' => TreasuryAccount::Bank, 'amount' => 37500, 'entry_date' => today()->subYear()]);
 
         $this->actingAs(User::factory()->manager()->create())
             ->put(route('admin.stock.batches.cost', $batch), ['unit_cost' => 1250])

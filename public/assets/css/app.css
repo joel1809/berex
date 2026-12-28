@@ -47,6 +47,8 @@ html:not([data-sidebar="light"]) .nav-badge { background: #fff; color: #008bc2; 
 .order-lines .form-select { min-width: 0; }
 .order-lines [data-product] { min-width: 14rem; }
 .order-lines [data-arrival] { min-width: 11rem; }
+.order-lines [data-charge-type] { min-width: 12rem; }
+.order-lines [data-charge-account] { min-width: 9rem; }
 .order-lines input[type="number"] { min-width: 5rem; }
 .order-lines input[type="date"] { min-width: 9rem; }
 .order-lines input[type="text"] { min-width: 8rem; }

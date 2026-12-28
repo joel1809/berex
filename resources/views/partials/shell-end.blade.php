@@ -31,7 +31,7 @@
 <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastBox"></div>
 
 <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
-<script src="{{ asset('assets/js/app.js') }}"></script>
+<script src="{{ asset('assets/js/app.js') }}?v={{ filemtime(public_path('assets/js/app.js')) }}"></script>
 @if (session('success') || session('error'))
   <script>
     document.addEventListener("DOMContentLoaded", function () {

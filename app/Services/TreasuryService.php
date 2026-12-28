@@ -240,7 +240,7 @@ class TreasuryService
             ->get()
             ->map(fn (SupplierPayment $payment): array => $line(
                 $payment->paid_at, $payment->account, 'Paiement fournisseur',
-                $payment->supplier->name.($payment->arrival ? ' · '.$payment->arrival->label : ''), -(float) $payment->amount,
+                ($payment->supplier?->name ?? 'Fournisseur non précisé').($payment->arrival ? ' · '.$payment->arrival->label : ''), -(float) $payment->amount,
                 $payment->arrival ? route('admin.arrivals.show', $payment->arrival) : route('admin.accounting.suppliers'),
             ));
 

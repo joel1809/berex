@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Services\ArrivalService;
 use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ use Illuminate\View\View;
 
 class StockController extends Controller
 {
-    public function __construct(private StockService $stockService) {}
+    public function __construct(private StockService $stockService, private ArrivalService $arrivalService) {}
 
     /**
      * Lots in stock, with their expiry status.
@@ -86,7 +87,7 @@ class StockController extends Controller
         $data = $request->validated();
         $product = Product::findOrFail($data['product_id']);
 
-        $batch = $this->stockService->receive($product, $data, $request->user());
+        $batch = $this->arrivalService->receiveLot($product, $data, $request->user());
         $message = "Réception enregistrée : {$product->quantityLabel((int) $data['quantity'])} (lot {$data['lot_number']}).";
 
         if ($batch->arrival_id !== null) {
@@ -105,7 +106,7 @@ class StockController extends Controller
 
     /**
      * Correct the purchase cost of a lot already received: the stock value, the arrival's cost,
-     * the supplier's balance and the margins are all computed from it, past sales included.
+     * its payment to the supplier and the margins are all computed from it, past sales included.
      */
     public function updateCost(Request $request, StockBatch $batch): RedirectResponse
     {
@@ -115,7 +116,7 @@ class StockController extends Controller
             ['unit_cost' => 'coût d\'achat unitaire'],
         );
 
-        $batch->update(['unit_cost' => $validated['unit_cost'] ?? null]);
+        $this->arrivalService->updateLotCost($batch, $validated['unit_cost'] ?? null, $request->user());
 
         return back()->with('success', "Coût d'achat du lot {$batch->lot_number} mis à jour.");
     }

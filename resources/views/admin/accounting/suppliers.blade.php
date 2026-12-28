@@ -1,31 +1,34 @@
-<x-layouts.app title="Dettes fournisseurs">
-  <x-page-head title="Dettes fournisseurs" :breadcrumbs="['Trésorerie', 'Dettes fournisseurs']">
-    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#supplierPaymentModal"><i class="bi bi-cash-coin me-1"></i>Payer un fournisseur</button>
-  </x-page-head>
+<x-layouts.app title="Paiements fournisseurs">
+  <x-page-head title="Paiements fournisseurs" subtitle="Chaque arrivage est payé automatiquement dès son enregistrement." :breadcrumbs="['Trésorerie', 'Paiements fournisseurs']" />
 
   <x-form-errors />
 
-  <section class="row g-3 mb-4">
-    <x-kpi icon="bi-truck" label="Total dû aux fournisseurs" :value="\App\Support\Money::format($totalDue)" :tone="$totalDue > 0 ? 'danger' : 'success'" />
-  </section>
+  @if ($unsettledArrivals->isNotEmpty())
+    <div class="alert alert-warning" role="alert">
+      <strong>Arrivages enregistrés avant le paiement automatique et non réglés.</strong>
+      Ouvrez chacun, vérifiez le compte de paiement, puis enregistrez pour le régler :
+      <ul class="mb-0 small">
+        @foreach ($unsettledArrivals as $arrival)
+          <li><a href="{{ route('admin.arrivals.edit', $arrival) }}">{{ $arrival->label }}</a> : @money($arrival->purchase_cost - $arrival->supplier_payments_sum_amount)</li>
+        @endforeach
+      </ul>
+    </div>
+  @endif
 
   <section class="card mb-3">
-    <div class="card-pad pb-0"><div class="card-title-row"><h2>Situation par fournisseur</h2><span class="cell-sub">Pour régler un arrivage précis, utilisez sa fiche.</span></div></div>
-    @if ($balances->isEmpty())
+    <div class="card-pad pb-0"><div class="card-title-row"><h2>Total par fournisseur</h2></div></div>
+    @if ($totals->isEmpty())
       <x-empty icon="bi-truck" title="Aucun achat fournisseur" />
     @else
       <div class="table-responsive">
         <table class="table data-table mb-0">
-          <thead><tr><th>Fournisseur</th><th class="text-end">Achats</th><th class="text-end">Payé</th><th class="text-end">Reste à payer</th></tr></thead>
+          <thead><tr><th>Fournisseur</th><th class="text-end">Paiements</th><th class="text-end">Total payé</th></tr></thead>
           <tbody>
-            @foreach ($balances as $balance)
+            @foreach ($totals as $total)
               <tr>
-                <td><a href="{{ route('admin.suppliers.edit', $balance['supplier']) }}" class="cell-main">{{ $balance['supplier']->name }}</a></td>
-                <td class="text-end">@money($balance['purchases'])</td>
-                <td class="text-end">@money($balance['paid'])</td>
-                <td @class(['text-end fw-semibold', 'text-danger' => $balance['due'] > 0, 'text-success' => $balance['due'] <= 0])>
-                  @money($balance['due'])@if ($balance['due'] < 0)<div class="cell-sub">avance</div>@endif
-                </td>
+                <td>@if ($total->supplier)<a href="{{ route('admin.suppliers.edit', $total->supplier) }}" class="cell-main">{{ $total->supplier->name }}</a>@else<span class="text-secondary">Non précisé</span>@endif</td>
+                <td class="text-end">{{ $total->payments_count }}</td>
+                <td class="text-end fw-semibold">@money($total->total_paid)</td>
               </tr>
             @endforeach
           </tbody>
@@ -35,7 +38,7 @@
   </section>
 
   <section class="card">
-    <div class="card-pad pb-0"><div class="card-title-row"><h2>Paiements fournisseurs</h2></div></div>
+    <div class="card-pad pb-0"><div class="card-title-row"><h2>Historique des paiements</h2></div></div>
     @if ($payments->isEmpty())
       <x-empty icon="bi-wallet2" title="Aucun paiement fournisseur" />
     @else
@@ -46,17 +49,19 @@
             @foreach ($payments as $payment)
               <tr>
                 <td>{{ $payment->paid_at->format('d/m/Y') }}</td>
-                <td>{{ $payment->supplier->name }}</td>
+                <td>{{ $payment->supplier?->name ?? 'Non précisé' }}</td>
                 <td>@if ($payment->arrival)<a href="{{ route('admin.arrivals.show', $payment->arrival) }}">{{ $payment->arrival->label }}</a>@else<span class="text-secondary">Acompte</span>@endif</td>
                 <td>{{ $payment->account->label() }}</td>
                 <td>{{ $payment->reference ?? '—' }}</td>
                 <td>{{ $payment->recordedBy?->name ?? '—' }}</td>
                 <td class="text-end fw-semibold">@money($payment->amount)</td>
                 <td class="text-end">
-                  <form method="POST" action="{{ route('admin.accounting.supplier-payments.destroy', $payment) }}" data-confirm="Supprimer ce paiement de {{ \App\Support\Money::format($payment->amount) }} ?" data-confirm-class="btn-danger" data-confirm-label="Supprimer">
-                    @csrf @method('DELETE')
-                    <button type="submit" class="icon-btn text-danger" aria-label="Supprimer" title="Supprimer"><i class="bi bi-trash"></i></button>
-                  </form>
+                  @unless ($payment->is_automatic)
+                    <form method="POST" action="{{ route('admin.accounting.supplier-payments.destroy', $payment) }}" data-confirm="Supprimer ce paiement de {{ \App\Support\Money::format($payment->amount) }} ?" data-confirm-class="btn-danger" data-confirm-label="Supprimer">
+                      @csrf @method('DELETE')
+                      <button type="submit" class="icon-btn text-danger" aria-label="Supprimer" title="Supprimer"><i class="bi bi-trash"></i></button>
+                    </form>
+                  @endunless
                 </td>
               </tr>
             @endforeach
@@ -66,23 +71,4 @@
       <x-table-footer :paginator="$payments" />
     @endif
   </section>
-
-  <div class="modal fade" id="supplierPaymentModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <form method="POST" action="{{ route('admin.accounting.supplier-payments.store') }}" class="modal-content">
-        @csrf
-        <div class="modal-header"><h2 class="modal-title h5">Payer un fournisseur</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
-        <div class="modal-body">
-          <div class="row g-3">
-            <div class="col-12"><x-select name="supplier_id" label="Fournisseur" :options="$suppliers->pluck('name', 'id')" placeholder="Choisir..." required /></div>
-            <div class="col-sm-6"><x-input name="amount" type="number" step="{{ \App\Support\Money::step() }}" min="{{ \App\Support\Money::step() }}" label="Montant ({{ config('berex.currency') }})" required /></div>
-            <div class="col-sm-6"><x-input name="paid_at" type="date" label="Date" :value="today()->toDateString()" :max="today()->toDateString()" required /></div>
-            <div class="col-sm-6"><x-select name="account" label="Payé depuis" :options="$accounts" :value="\App\Enums\TreasuryAccount::Bank" required /></div>
-            <div class="col-sm-6"><x-input name="reference" label="Référence" placeholder="N° virement, chèque..." /></div>
-          </div>
-        </div>
-        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
-      </form>
-    </div>
-  </div>
 </x-layouts.app>

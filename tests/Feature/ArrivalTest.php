@@ -24,6 +24,11 @@ class ArrivalTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function deposit(TreasuryAccount $account, float $amount): void
+    {
+        CashEntry::factory()->income(CashEntryCategory::OpeningBalance)->create(['account' => $account, 'amount' => $amount, 'entry_date' => today()->subMonth()]);
+    }
+
     public function test_arrivals_are_numbered_from_one_each_year(): void
     {
         $this->travelTo('2027-03-10');
@@ -32,6 +37,7 @@ class ArrivalTest extends TestCase
         Arrival::factory()->create(['year' => 2027, 'number' => 1]);
 
         $response = $this->actingAs($manager)->post(route('admin.arrivals.store'), [
+            'account' => 'banque',
             'supplier_id' => Supplier::factory()->create()->id,
             'ordered_at' => '2027-02-15',
             'received_at' => '2027-03-01',
@@ -51,8 +57,10 @@ class ArrivalTest extends TestCase
         $supplier = Supplier::factory()->create();
         $alcohol = Product::factory()->create();
         $gloves = Product::factory()->create();
+        $this->deposit(TreasuryAccount::Bank, 75000);
 
         $response = $this->actingAs($manager)->post(route('admin.arrivals.store'), [
+            'account' => 'banque',
             'supplier_id' => $supplier->id,
             'received_at' => today()->toDateString(),
             'items' => [
@@ -80,6 +88,7 @@ class ArrivalTest extends TestCase
         $product = Product::factory()->create();
 
         $this->actingAs(User::factory()->manager()->create())->post(route('admin.arrivals.store'), [
+            'account' => 'banque',
             'received_at' => today()->toDateString(),
             'items' => [
                 ['product_id' => $product->id, 'lot_number' => 'OK-1', 'quantity' => 10],
@@ -91,12 +100,75 @@ class ArrivalTest extends TestCase
         $this->assertDatabaseCount('stock_batches', 0);
     }
 
+    public function test_charges_can_be_entered_when_creating_an_arrival(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $transport = ExpenseType::factory()->create(['name' => 'Transport de marchandises', 'category' => CashEntryCategory::Transport]);
+        $taxes = ExpenseType::factory()->create(['name' => 'Impôts & taxes', 'category' => CashEntryCategory::Taxes]);
+        $this->deposit(TreasuryAccount::Cash, 100000);
+
+        $this->actingAs($manager)->get(route('admin.arrivals.create'))->assertOk()
+            ->assertSee('Ajouter une charge')->assertSee('Transport de marchandises');
+        $response = $this->actingAs($manager)->post(route('admin.arrivals.store'), [
+            'account' => 'banque',
+            'received_at' => today()->toDateString(),
+            'expenses' => [
+                0 => ['expense_type_id' => $transport->id, 'label' => '', 'amount' => 60000, 'account' => 'caisse', 'spent_at' => today()->toDateString()],
+                3 => ['expense_type_id' => $taxes->id, 'label' => 'Douane', 'amount' => 40000, 'account' => 'caisse', 'spent_at' => today()->toDateString()],
+            ],
+        ]);
+
+        $arrival = Arrival::query()->sole();
+        $response->assertRedirect(route('admin.arrivals.show', $arrival))
+            ->assertSessionHas('success', "{$arrival->label} créée avec 2 charge(s). Ajoutez maintenant les produits reçus.");
+        $this->assertSame(
+            [[$transport->id, 'Transport de marchandises', '60000.00'], [$taxes->id, 'Douane', '40000.00']],
+            $arrival->expenses()->orderBy('id')->get()->map(fn (ArrivalExpense $expense): array => [$expense->expense_type_id, $expense->label, $expense->amount])->all(),
+        );
+    }
+
+    public function test_charges_exceeding_the_balance_create_neither_the_arrival_nor_its_lots(): void
+    {
+        $transport = ExpenseType::factory()->create(['category' => CashEntryCategory::Transport]);
+        $charge = ['expense_type_id' => $transport->id, 'amount' => 30000, 'account' => 'caisse', 'spent_at' => today()->toDateString()];
+        $this->deposit(TreasuryAccount::Cash, 50000);
+
+        $this->actingAs(User::factory()->manager()->create())->post(route('admin.arrivals.store'), [
+            'account' => 'banque',
+            'received_at' => today()->toDateString(),
+            'items' => [['product_id' => Product::factory()->create()->id, 'lot_number' => 'L-1', 'quantity' => 5]],
+            'expenses' => [$charge, $charge],
+        ])->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'Solde insuffisant'));
+
+        $this->assertDatabaseCount('arrivals', 0);
+        $this->assertDatabaseCount('stock_batches', 0);
+        $this->assertDatabaseCount('arrival_expenses', 0);
+    }
+
+    public function test_an_invalid_charge_is_refused_and_shown_again_with_a_new_arrival(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $withdrawal = ExpenseType::factory()->create(['category' => CashEntryCategory::OwnerWithdrawal]);
+
+        $this->actingAs($manager)->from(route('admin.arrivals.create'))->followingRedirects()->post(route('admin.arrivals.store'), [
+            'account' => 'banque',
+            'received_at' => today()->toDateString(),
+            'expenses' => [2 => ['expense_type_id' => $withdrawal->id, 'label' => 'Camion Douala', 'amount' => 0, 'account' => 'caisse', 'spent_at' => today()->toDateString()]],
+        ])->assertOk()
+            ->assertSee('type de charges')->assertSee('montant')
+            ->assertSee('name="expenses[2][label]" value="Camion Douala"', false)
+            ->assertSee('data-next-index="3"', false);
+
+        $this->assertDatabaseCount('arrivals', 0);
+    }
+
     public function test_updating_an_arrival_does_not_receive_products(): void
     {
         $arrival = Arrival::factory()->create();
         $product = Product::factory()->create();
 
         $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'account' => 'banque',
             'received_at' => today()->toDateString(),
             'items' => [['product_id' => $product->id, 'lot_number' => 'X', 'quantity' => 5]],
         ])->assertRedirect(route('admin.arrivals.show', $arrival));
@@ -107,6 +179,7 @@ class ArrivalTest extends TestCase
     public function test_an_arrival_cannot_arrive_in_the_future_nor_before_being_ordered(): void
     {
         $this->actingAs(User::factory()->create())->post(route('admin.arrivals.store'), [
+            'account' => 'banque',
             'ordered_at' => today()->addDays(3)->toDateString(),
             'received_at' => today()->addDay()->toDateString(),
         ])->assertSessionHasErrors(['received_at', 'ordered_at']);
@@ -153,6 +226,7 @@ class ArrivalTest extends TestCase
 
         $newSupplier = Supplier::factory()->create();
         $this->put(route('admin.arrivals.update', $arrival), [
+            'account' => 'banque',
             'supplier_id' => $newSupplier->id,
             'received_at' => today()->toDateString(),
         ])->assertRedirect(route('admin.arrivals.show', $arrival));
@@ -251,6 +325,7 @@ class ArrivalTest extends TestCase
         $newSupplier = Supplier::factory()->create();
 
         $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'account' => 'banque',
             'supplier_id' => $newSupplier->id,
             'received_at' => today()->toDateString(),
         ])->assertRedirect(route('admin.arrivals.show', $arrival));
@@ -265,6 +340,7 @@ class ArrivalTest extends TestCase
         SupplierPayment::factory()->create(['supplier_id' => $supplier->id, 'arrival_id' => $arrival->id]);
 
         $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'account' => 'banque',
             'supplier_id' => '',
             'received_at' => today()->toDateString(),
         ])->assertSessionHas('error');
@@ -276,9 +352,10 @@ class ArrivalTest extends TestCase
     {
         $supplier = Supplier::factory()->create();
         $arrival = Arrival::factory()->create(['supplier_id' => $supplier->id, 'received_at' => today()]);
-        $batch = StockBatch::factory()->create(['arrival_id' => $arrival->id, 'supplier_id' => $supplier->id]);
+        $batch = StockBatch::factory()->create(['arrival_id' => $arrival->id, 'supplier_id' => $supplier->id, 'unit_cost' => null]);
 
         $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'account' => 'banque',
             'supplier_id' => '',
             'received_at' => today()->toDateString(),
         ])->assertSessionHas('success');
@@ -294,6 +371,7 @@ class ArrivalTest extends TestCase
         $arrival = Arrival::factory()->create(['year' => 2027, 'number' => 1, 'ordered_at' => null, 'received_at' => '2027-01-05']);
 
         $this->actingAs(User::factory()->manager()->create())->put(route('admin.arrivals.update', $arrival), [
+            'account' => 'banque',
             'received_at' => '2026-12-28',
         ])->assertSessionHas('success');
 

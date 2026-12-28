@@ -11,6 +11,7 @@
       <div class="row g-3">
         <div class="col-md-8">
           <x-select name="arrival_id" label="Arrivage" :value="$selectedArrival?->id" placeholder="Hors arrivage"
+            hint="Le coût d'achat est payé tout de suite depuis le compte de l'arrivage. Hors arrivage, aucun paiement n'est enregistré."
             :options="$arrivals->mapWithKeys(fn ($arrival) => [$arrival->id => $arrival->label.' — arrivé le '.$arrival->received_at->format('d/m/Y')])" />
         </div>
       </div>

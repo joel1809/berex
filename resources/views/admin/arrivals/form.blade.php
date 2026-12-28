@@ -18,6 +18,10 @@
         </div>
         <div class="col-md-3"><x-input name="ordered_at" type="date" label="Commandé le" :value="$arrival->ordered_at?->toDateString()" /></div>
         <div class="col-md-3"><x-input name="received_at" type="date" label="Arrivé le" :value="$arrival->received_at?->toDateString()" :max="today()->toDateString()" required /></div>
+        <div class="col-md-6">
+          <x-select name="account" label="Achat payé depuis" :value="$arrival->account" :options="\App\Enums\TreasuryAccount::options()" required
+            hint="Le coût d'achat des produits est payé depuis ce compte dès l'enregistrement, à la date d'arrivée." />
+        </div>
         <div class="col-12"><x-textarea name="notes" label="Remarques" :value="$arrival->notes" /></div>
       </div>
     </section>
@@ -26,6 +30,10 @@
       <section class="card mb-3">
         <div class="card-pad pb-0"><h2 class="form-section-title">Produits reçus</h2></div>
         @include('admin.arrivals._lines', ['products' => $products])
+      </section>
+      <section class="card mb-3">
+        <div class="card-pad pb-0"><h2 class="form-section-title">Charges de l'arrivage</h2></div>
+        @include('admin.arrivals._charges', ['expenseTypes' => $expenseTypes])
       </section>
     @endunless
 

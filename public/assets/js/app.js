@@ -4,6 +4,7 @@
    2. Order builder: product lines and live totals
    3. Order form: requesters (contacts) of the selected customer
    4. Arrival builder: lots received with a new arrival
+   5. Charges entered with a new arrival
    ========================================================================== */
 (function () {
   "use strict";
@@ -240,6 +241,39 @@
       body.querySelectorAll("tr").forEach(refreshLine);
       if (!body.querySelectorAll("tr").length) addLine();
       refreshTotals();
+    });
+
+    /* 5. Charges entered with a new arrival --------------------------------- */
+    document.querySelectorAll("[data-charge-lines]").forEach(function (body) {
+      var builder = body.closest("[data-arrival-builder]");
+      var template = builder.querySelector("template[data-charge-template]");
+      var currency = builder.dataset.currency || "";
+      var decimals = Number(builder.dataset.decimals || 0);
+      var nextIndex = Number(body.dataset.nextIndex || 0);
+
+      function refreshCharges() {
+        var total = 0;
+        body.querySelectorAll("[data-charge-amount]").forEach(function (input) { total += Number(input.value || 0); });
+        builder.querySelector("[data-charges-total]").textContent = formatMoney(total, currency, decimals);
+        var hasCharges = body.querySelectorAll("tr").length > 0;
+        builder.querySelector("[data-charges-table]").classList.toggle("d-none", !hasCharges);
+        builder.querySelector("[data-charges-empty]").classList.toggle("d-none", hasCharges);
+      }
+
+      body.addEventListener("input", refreshCharges);
+      body.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-remove-charge]");
+        if (!btn) return;
+        btn.closest("tr").remove();
+        refreshCharges();
+      });
+      builder.querySelector("[data-add-charge]").addEventListener("click", function () {
+        body.insertAdjacentHTML("beforeend", template.innerHTML.replace(/__INDEX__/g, String(nextIndex++)));
+        refreshCharges();
+        body.lastElementChild.querySelector("[data-charge-type]").focus();
+      });
+
+      refreshCharges();
     });
   });
 })();

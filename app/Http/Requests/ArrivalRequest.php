@@ -2,8 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\TreasuryAccount;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 
 class ArrivalRequest extends FormRequest
 {
@@ -14,6 +17,7 @@ class ArrivalRequest extends FormRequest
     {
         $rules = [
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'account' => ['required', Rule::enum(TreasuryAccount::class)],
             'ordered_at' => ['nullable', 'date', 'before_or_equal:received_at'],
             'received_at' => ['required', 'date', 'before_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:2000'],
@@ -27,6 +31,8 @@ class ArrivalRequest extends FormRequest
                 'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
                 'items.*.expires_at' => ['nullable', 'date', 'after:today'],
                 'items.*.unit_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
+                'expenses' => ['nullable', 'array', 'max:50'],
+                ...Arr::prependKeysWith((new ArrivalExpenseRequest)->rules(), 'expenses.*.'),
             ];
         }
 
@@ -34,7 +40,8 @@ class ArrivalRequest extends FormRequest
     }
 
     /**
-     * The products received are entered with the arrival only when it is created; afterwards they go through the stock reception.
+     * The products received and the charges are entered with the arrival only when it is created; afterwards the products
+     * go through the stock reception and the charges through the arrival record.
      */
     public function isCreatingArrival(): bool
     {
@@ -48,6 +55,7 @@ class ArrivalRequest extends FormRequest
     {
         return [
             'supplier_id' => 'fournisseur',
+            'account' => 'achat payé depuis',
             'ordered_at' => 'date de commande',
             'received_at' => 'date d\'arrivée',
             'items' => 'produits reçus',
@@ -56,6 +64,8 @@ class ArrivalRequest extends FormRequest
             'items.*.quantity' => 'quantité',
             'items.*.expires_at' => 'date de péremption',
             'items.*.unit_cost' => 'coût unitaire',
+            'expenses' => 'charges',
+            ...Arr::prependKeysWith((new ArrivalExpenseRequest)->attributes(), 'expenses.*.'),
         ];
     }
 }
