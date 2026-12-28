@@ -16,6 +16,11 @@ class Setting extends Model
      */
     public const ROLL_ALERT_THRESHOLD = 'roll_alert_threshold';
 
+    /**
+     * Row locked while money leaves an account, so that two such operations cannot run at the same moment.
+     */
+    public const TREASURY_LOCK = 'treasury_lock';
+
     public static function value(string $key, ?string $default = null): ?string
     {
         return static::query()->where('key', $key)->value('value') ?? $default;

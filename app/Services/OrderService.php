@@ -7,6 +7,7 @@ use App\Exceptions\BusinessRuleException;
 use App\Models\Customer;
 use App\Models\CustomerContact;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\StockBatch;
@@ -60,8 +61,8 @@ class OrderService
     /**
      * Correct an order entered by mistake (wrong customer, product or quantity).
      *
-     * If its goods already left the stock, they are put back into their lots and taken out again
-     * with the new quantities. Prices of products already on the order stay as they were.
+     * If its goods already left the stock and its lines change, they are put back into their lots and taken out again
+     * with the new quantities, from the same lots first. Prices of products already on the order stay as they were.
      * A paid order can be corrected too, but its new total cannot fall below what was already collected,
      * since the application does not handle refunds.
      *
@@ -84,8 +85,12 @@ class OrderService
             $products = $this->orderableProducts($linesByProduct, $frozenPrices->keys()->all());
             $this->ensureArrivalsHoldProducts($linesByProduct, $products);
 
-            if ($order->hasLeftStock()) {
-                $this->stockService->restoreForOrder($order, $user, 'Correction');
+            $movesStock = $order->hasLeftStock() && ! $this->keepsSameLines($order, $linesByProduct);
+            $returnedQuantities = [];
+
+            if ($movesStock) {
+                $this->stockService->lockProducts([...$frozenPrices->keys(), ...$linesByProduct->keys()]);
+                $returnedQuantities = $this->stockService->restoreForOrder($order, $user, 'Correction');
             }
 
             $order->items()->delete();
@@ -109,8 +114,8 @@ class OrderService
                 'notes' => $details['notes'] ?? null,
             ]);
 
-            if ($order->hasLeftStock()) {
-                $this->stockService->consumeForOrder($order->unsetRelation('items'), $user);
+            if ($movesStock) {
+                $this->stockService->consumeForOrder($order->unsetRelation('items'), $user, $returnedQuantities);
             }
 
             return $order;
@@ -281,6 +286,20 @@ class OrderService
     }
 
     /**
+     * Whether a correction leaves the products, quantities and arrivals of the order as they are.
+     *
+     * @param  Collection<int, array{quantity: int, arrival_id: ?int}>  $linesByProduct
+     */
+    private function keepsSameLines(Order $order, Collection $linesByProduct): bool
+    {
+        $currentLines = $order->items()->get()->mapWithKeys(fn (OrderItem $item): array => [
+            $item->product_id => ['quantity' => $item->quantity, 'arrival_id' => $item->arrival_id],
+        ]);
+
+        return $currentLines->sortKeys()->all() === $linesByProduct->sortKeys()->all();
+    }
+
+    /**
      * A line tied to an arrival must name a product that this arrival actually brought in.
      *
      * @param  Collection<int, array{quantity: int, arrival_id: ?int}>  $linesByProduct
@@ -346,6 +365,10 @@ class OrderService
             $unitPrice = $frozenPrices[$product->id] ?? $product->unit_price;
             $lineTotal = round((float) $unitPrice * $quantity, 2);
             $total += $lineTotal;
+
+            if ($total > Money::MAX) {
+                throw new BusinessRuleException('Le total de la commande dépasse le maximum de '.Money::format(Money::MAX).' : vérifiez les quantités et les prix.');
+            }
 
             $order->items()->create([
                 'product_id' => $product->id,

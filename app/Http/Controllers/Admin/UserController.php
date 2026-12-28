@@ -48,6 +48,8 @@ class UserController extends Controller
         }
 
         if ($user->is($request->user())) {
+            // The signed-in instance carries the new password to the session, which would otherwise be closed.
+            $user = $request->user();
             $data['role'] = UserRole::Admin;
             $data['is_active'] = true;
         }

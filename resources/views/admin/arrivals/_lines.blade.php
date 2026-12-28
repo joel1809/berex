@@ -1,6 +1,7 @@
 {{-- Products received with a new arrival: one lot per line. Needs $products. Lives inside a [data-arrival-builder] element. --}}
 @php
-    $oldLines = collect(old('items', []))->values();
+    $oldLines = array_filter((array) old('items', []), is_array(...));
+    $nextIndex = $oldLines === [] ? 0 : max(array_map(intval(...), array_keys($oldLines))) + 1;
     $productOptions = function ($selected = null) use ($products) {
         $html = '<option value="">Choisir un produit...</option>';
         foreach ($products as $product) {
@@ -30,7 +31,7 @@
         <th style="width: 1%"></th>
       </tr>
     </thead>
-    <tbody data-lines>
+    <tbody data-lines data-next-index="{{ $nextIndex }}">
       @foreach ($oldLines as $index => $line)
         <tr>
           <td>

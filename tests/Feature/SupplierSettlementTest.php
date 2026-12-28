@@ -165,6 +165,16 @@ class SupplierSettlementTest extends TestCase
         $this->assertDatabaseCount('supplier_payments', 0);
     }
 
+    public function test_a_purchase_exceeding_what_can_be_stored_is_refused(): void
+    {
+        $this->actingAs(User::factory()->manager()->create())->post(route('admin.arrivals.store'), [
+            'account' => 'banque', 'received_at' => today()->toDateString(),
+            'items' => [['product_id' => Product::factory()->create()->id, 'lot_number' => 'L1', 'quantity' => 1000, 'unit_cost' => 9999999999]],
+        ])->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'dépasse le maximum'));
+
+        $this->assertDatabaseCount('arrivals', 0);
+    }
+
     public function test_the_payment_is_rounded_to_the_currency(): void
     {
         $admin = User::factory()->admin()->create();

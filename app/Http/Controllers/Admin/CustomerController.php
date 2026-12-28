@@ -54,7 +54,7 @@ class CustomerController extends Controller
         return view('admin.customers.show', [
             'customer' => $customer,
             'contacts' => $customer->contacts()->withCount('orders')->orderByDesc('is_active')->orderBy('name')->get(),
-            'orders' => $customer->orders()->with('contact')->withSum('payments', 'amount')->latest()->paginate(10),
+            'orders' => $customer->orders()->with('contact')->withSum('payments', 'amount')->latest('ordered_at')->latest('id')->paginate(10),
             'totals' => [
                 'ordered' => (float) $customer->orders()->where('status', '!=', OrderStatus::Cancelled)->sum('total_amount'),
                 'count' => $customer->orders()->count(),

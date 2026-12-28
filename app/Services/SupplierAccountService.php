@@ -25,6 +25,7 @@ class SupplierAccountService
     public function settle(Arrival $arrival, ?User $user): void
     {
         DB::transaction(function () use ($arrival, $user): void {
+            $this->treasury->lock();
             $arrival = Arrival::query()->lockForUpdate()->findOrFail($arrival->id);
             $payment = $arrival->supplierPayments()->where('is_automatic', true)->first();
             $purchaseCost = (float) $arrival->batches()->selectRaw('coalesce(sum(quantity_received * coalesce(unit_cost, 0)), 0) as total')->value('total');
@@ -35,6 +36,10 @@ class SupplierAccountService
                 $payment?->delete();
 
                 return;
+            }
+
+            if ($amount > Money::MAX) {
+                throw new BusinessRuleException('Le coût d\'achat de l\'arrivage dépasse le maximum de '.Money::format(Money::MAX).' : vérifiez les quantités et les coûts unitaires.');
             }
 
             $payment ??= new SupplierPayment(['arrival_id' => $arrival->id, 'is_automatic' => true, 'recorded_by' => $user?->id]);
@@ -59,6 +64,7 @@ class SupplierAccountService
         }
 
         DB::transaction(function () use ($payment, $user): void {
+            $this->treasury->lock();
             $payment->delete();
 
             if ($payment->arrival !== null) {

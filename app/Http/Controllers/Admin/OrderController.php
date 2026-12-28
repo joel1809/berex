@@ -75,7 +75,7 @@ class OrderController extends Controller
 
         return view('admin.orders.create', [
             'order' => $order,
-            'customers' => $this->orderableCustomers($order->customer_id),
+            'customers' => $this->orderableCustomers($order->customer_id, $order->contact_id),
             'products' => Product::query()->where(fn ($query) => $query->active()->orWhereIn('id', $orderedProductIds))->orderBy('name')->get(),
             'arrivals' => $this->arrivalChoices($order),
             'sellableStock' => $this->sellableStock($order),
@@ -94,7 +94,7 @@ class OrderController extends Controller
         $this->orderService->update($order, $customer, $contact, $data['items'], $data, $request->user());
 
         $message = $order->hasLeftStock()
-            ? 'Commande corrigée : le stock a été réajusté selon les nouvelles quantités.'
+            ? 'Commande corrigée : le stock sorti correspond aux quantités de la commande.'
             : 'Commande corrigée.';
 
         return redirect()->route('admin.orders.show', $order)->with('success', $message);
@@ -109,15 +109,18 @@ class OrderController extends Controller
     }
 
     /**
-     * Active customers, plus the order's own customer when correcting an existing order.
+     * Active customers with their active requesters, plus those already set on the order being corrected
+     * even if disabled since.
      *
      * @return Collection<int, Customer>
      */
-    private function orderableCustomers(?int $currentCustomerId = null): Collection
+    private function orderableCustomers(?int $currentCustomerId = null, ?int $currentContactId = null): Collection
     {
         return Customer::query()
             ->where(fn ($query) => $query->where('is_active', true)->when($currentCustomerId, fn ($inner) => $inner->orWhere('id', $currentCustomerId)))
-            ->with(['contacts' => fn ($query) => $query->where('is_active', true)->orderBy('name')])
+            ->with(['contacts' => fn ($query) => $query
+                ->where(fn ($contact) => $contact->where('is_active', true)->when($currentContactId, fn ($inner) => $inner->orWhere('id', $currentContactId)))
+                ->orderBy('name')])
             ->orderBy('name')
             ->get();
     }

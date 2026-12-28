@@ -9,14 +9,14 @@ use Symfony\Component\HttpFoundation\Response;
 class AddSecurityHeaders
 {
     /**
-     * Headers sent with every page: no framing by other sites (clickjacking), no guessing of
-     * content types, no full URL leaked to other sites, and no access to camera, microphone or location.
+     * Headers sent with every page: no framing by other sites (clickjacking), no form, base address or plugin
+     * pointing to another site, no guessing of content types, no full URL leaked to other sites, and no access to camera, microphone or location.
      *
      * @var array<string, string>
      */
     private const HEADERS = [
         'X-Frame-Options' => 'DENY',
-        'Content-Security-Policy' => "frame-ancestors 'none'",
+        'Content-Security-Policy' => "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy' => 'strict-origin-when-cross-origin',
         'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
@@ -31,6 +31,10 @@ class AddSecurityHeaders
 
         foreach (self::HEADERS as $name => $value) {
             $response->headers->set($name, $value, replace: false);
+        }
+
+        if ($request->isSecure()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000', replace: false);
         }
 
         return $response;

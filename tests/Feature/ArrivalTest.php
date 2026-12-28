@@ -162,6 +162,23 @@ class ArrivalTest extends TestCase
         $this->assertDatabaseCount('arrivals', 0);
     }
 
+    public function test_an_invalid_product_line_is_shown_again_at_its_place_after_another_was_removed(): void
+    {
+        $product = Product::factory()->create();
+
+        $this->actingAs(User::factory()->manager()->create())->from(route('admin.arrivals.create'))->followingRedirects()->post(route('admin.arrivals.store'), [
+            'account' => 'banque',
+            'received_at' => today()->toDateString(),
+            'items' => [
+                1 => ['product_id' => $product->id, 'lot_number' => 'BON', 'quantity' => 1],
+                2 => ['product_id' => $product->id, 'lot_number' => 'FAUX', 'quantity' => 0],
+            ],
+        ])->assertOk()
+            ->assertSee('name="items[1][quantity]" value="1" min="1" class="form-control"', false)
+            ->assertSee('name="items[2][quantity]" value="0" min="1" class="form-control is-invalid"', false)
+            ->assertSee('data-lines data-next-index="3"', false);
+    }
+
     public function test_updating_an_arrival_does_not_receive_products(): void
     {
         $arrival = Arrival::factory()->create();

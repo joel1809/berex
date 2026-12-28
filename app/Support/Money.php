@@ -5,6 +5,11 @@ namespace App\Support;
 class Money
 {
     /**
+     * Largest amount the database can store (decimal columns of 12 digits, 2 of them after the point).
+     */
+    public const MAX = 9999999999.99;
+
+    /**
      * Format an amount with the configured currency, e.g. "12 500 FCFA".
      */
     public static function format(float|int|string|null $amount): string

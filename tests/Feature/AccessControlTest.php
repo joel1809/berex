@@ -88,9 +88,41 @@ class AccessControlTest extends TestCase
     {
         $this->get(route('login'))
             ->assertHeader('X-Frame-Options', 'DENY')
-            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'")
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
+
+    public function test_browsers_are_told_to_stay_on_https_only_when_the_site_is_served_over_https(): void
+    {
+        $this->get('https://localhost/connexion')->assertHeader('Strict-Transport-Security', 'max-age=31536000');
+        $this->get('http://localhost/connexion')->assertHeaderMissing('Strict-Transport-Security');
+    }
+
+    public function test_guessing_the_current_password_from_an_open_session_is_limited(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $attempt = ['current_password' => 'faux', 'password' => 'nouveau-mot-de-passe', 'password_confirmation' => 'nouveau-mot-de-passe'];
+
+        foreach (range(1, 6) as $ignored) {
+            $this->put(route('profile.password'), $attempt)->assertSessionHasErrors('current_password');
+        }
+
+        $this->put(route('profile.password'), $attempt)->assertTooManyRequests();
+    }
+
+    public function test_administrators_changing_their_own_password_from_the_staff_page_stay_signed_in(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->post(route('login'), ['email' => $admin->email, 'password' => 'password'])->assertRedirect();
+        $this->get(route('admin.users.index'))->assertOk();
+        $this->put(route('admin.users.update', $admin), [
+            'name' => $admin->name, 'email' => $admin->email, 'role' => 'admin', 'is_active' => 1, 'password' => 'nouveau-mot-de-passe',
+        ])->assertSessionHas('success');
+        Auth::forgetGuards();
+
+        $this->get(route('admin.users.index'))->assertOk();
     }
 
     public function test_changing_a_password_signs_out_the_other_sessions_but_keeps_the_current_one(): void

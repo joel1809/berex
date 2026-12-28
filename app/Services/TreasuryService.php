@@ -10,6 +10,7 @@ use App\Models\ArrivalExpense;
 use App\Models\CashEntry;
 use App\Models\CashTransfer;
 use App\Models\Payment;
+use App\Models\Setting;
 use App\Models\SupplierPayment;
 use App\Support\Money;
 use Carbon\CarbonInterface;
@@ -60,6 +61,16 @@ class TreasuryService
     }
 
     /**
+     * Make the operations that take money out of the accounts wait for each other until the current transaction ends:
+     * two of them checked at the same moment could each find enough money and overdraw the account together.
+     * Must come first in the transaction, since MySQL keeps showing the balances as they were at its first read.
+     */
+    public function lock(): void
+    {
+        Setting::query()->where('key', Setting::TREASURY_LOCK)->lockForUpdate()->first();
+    }
+
+    /**
      * Run an operation that lowers the money of some accounts, and refuse it if it overdraws one of them
      * on any day from the given date onwards: money cannot leave an account before it came in.
      * An account that was already overdrawn (history entered without its opening balance) only blocks
@@ -81,6 +92,7 @@ class TreasuryService
         }
 
         return DB::transaction(function () use ($earliestDates, $operation): mixed {
+            $this->lock();
             $lowestBefore = $this->lowestBalances($earliestDates);
             $result = $operation();
 

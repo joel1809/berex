@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\OrderStatus;
 use App\Models\Arrival;
 use App\Models\Customer;
+use App\Models\CustomerContact;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
@@ -162,6 +163,120 @@ class OrderCorrectionTest extends TestCase
         $this->assertSame(5, $order->items()->sole()->quantity);
         $this->assertSame('5000.00', $order->refresh()->total_amount);
         $this->assertSame(45, $product->refresh()->stock_quantity);
+    }
+
+    public function test_a_sale_can_be_corrected_after_its_lot_expired(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        $soldLot = StockBatch::factory()->for($product)->create(['quantity' => 10, 'quantity_received' => 10, 'expires_at' => today()->addDays(5)]);
+        $customer = Customer::factory()->create();
+        $orderService = app(OrderService::class);
+        $order = $orderService->create($customer, null, $manager, [['product_id' => $product->id, 'quantity' => 8]]);
+        $orderService->validate($order, $manager);
+        $correction = ['customer_id' => $customer->id, 'ordered_at' => today()->toDateString()];
+        $this->travel(10)->days();
+
+        $this->actingAs($manager)->put(route('admin.orders.update', $order), [...$correction, 'items' => [['product_id' => $product->id, 'quantity' => 6]]])
+            ->assertSessionHas('success');
+        $this->assertSame(4, $soldLot->refresh()->quantity);
+
+        $this->actingAs($manager)->put(route('admin.orders.update', $order), [...$correction, 'items' => [['product_id' => $product->id, 'quantity' => 9]]])
+            ->assertSessionHas('error');
+        $this->assertSame(4, $soldLot->refresh()->quantity);
+        $this->assertSame(6, $order->items()->sole()->quantity);
+    }
+
+    public function test_correcting_a_sale_keeps_the_lots_already_handed_over(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create();
+        $soldLot = StockBatch::factory()->for($product)->create(['quantity' => 20, 'quantity_received' => 20, 'expires_at' => today()->addYear()]);
+        $customer = Customer::factory()->create();
+        $orderService = app(OrderService::class);
+        $order = $orderService->create($customer, null, $manager, [['product_id' => $product->id, 'quantity' => 10]]);
+        $orderService->validate($order, $manager);
+        $newerLot = StockBatch::factory()->for($product)->create(['quantity' => 30, 'quantity_received' => 30, 'expires_at' => today()->addMonth()]);
+
+        $this->actingAs($manager)->put(route('admin.orders.update', $order), [
+            'customer_id' => $customer->id, 'ordered_at' => today()->toDateString(), 'items' => [['product_id' => $product->id, 'quantity' => 8]],
+        ])->assertSessionHas('success');
+
+        $this->assertSame(12, $soldLot->refresh()->quantity);
+        $this->assertSame(30, $newerLot->refresh()->quantity);
+    }
+
+    public function test_correcting_only_the_details_of_a_sale_moves_no_stock(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create();
+        $arrival = Arrival::factory()->create();
+        StockBatch::factory()->for($product)->for($arrival)->create(['quantity' => 5, 'quantity_received' => 5]);
+        $orderService = app(OrderService::class);
+        $order = $orderService->create(Customer::factory()->create(), null, $manager, [['product_id' => $product->id, 'quantity' => 5]]);
+        $orderService->validate($order, $manager);
+        $soldOutAt = $arrival->refresh()->closed_at;
+        $rightCustomer = Customer::factory()->create();
+        $this->travel(3)->days();
+
+        $this->actingAs($manager)->put(route('admin.orders.update', $order), [
+            'customer_id' => $rightCustomer->id, 'ordered_at' => today()->toDateString(), 'items' => [['product_id' => $product->id, 'quantity' => 5]],
+        ])->assertSessionHas('success');
+
+        $this->assertTrue($order->refresh()->customer->is($rightCustomer));
+        $this->assertSame(1, $order->stockMovements()->count());
+        $this->assertTrue($soldOutAt->equalTo($arrival->refresh()->closed_at));
+    }
+
+    public function test_correcting_an_order_keeps_its_requester_disabled_since(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $customer = Customer::factory()->create();
+        $requester = CustomerContact::factory()->for($customer)->create();
+        $otherDisabled = CustomerContact::factory()->for($customer)->create(['is_active' => false]);
+        $product = Product::factory()->create();
+        $order = app(OrderService::class)->create($customer, $requester, $manager, [['product_id' => $product->id, 'quantity' => 1]]);
+        $requester->update(['is_active' => false]);
+        $correction = ['customer_id' => $customer->id, 'ordered_at' => today()->toDateString(), 'items' => [['product_id' => $product->id, 'quantity' => 2]]];
+
+        $this->actingAs($manager)->get(route('admin.orders.edit', $order))
+            ->assertOk()
+            ->assertSee('<option value="'.$requester->id.'" data-customer="'.$customer->id.'" selected>', false)
+            ->assertDontSee('<option value="'.$otherDisabled->id.'" data-customer', false);
+        $this->actingAs($manager)->put(route('admin.orders.update', $order), [...$correction, 'contact_id' => $otherDisabled->id])
+            ->assertSessionHasErrors('contact_id');
+        $this->actingAs($manager)->put(route('admin.orders.update', $order), [...$correction, 'contact_id' => $requester->id])
+            ->assertSessionHas('success');
+
+        $this->assertTrue($order->refresh()->contact->is($requester));
+    }
+
+    public function test_the_order_list_offers_to_correct_a_paid_order_but_not_a_cancelled_one(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        $orderService = app(OrderService::class);
+        $paid = $orderService->create(Customer::factory()->create(), null, $manager, [['product_id' => $product->id, 'quantity' => 1]]);
+        Payment::factory()->for($paid)->create(['amount' => 1000]);
+        $cancelled = $orderService->create(Customer::factory()->create(), null, $manager, [['product_id' => $product->id, 'quantity' => 1]]);
+        $orderService->cancel($cancelled, $manager);
+
+        $this->actingAs($manager)->get(route('admin.orders.index'))
+            ->assertOk()
+            ->assertSee(route('admin.orders.edit', $paid))
+            ->assertDontSee(route('admin.orders.edit', $cancelled));
+    }
+
+    public function test_an_order_whose_total_exceeds_what_can_be_stored_is_refused(): void
+    {
+        $product = Product::factory()->create(['unit_price' => 9999999999]);
+
+        $this->actingAs(User::factory()->manager()->create())->post(route('admin.orders.store'), [
+            'customer_id' => Customer::factory()->create()->id,
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ])->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'dépasse le maximum'));
+
+        $this->assertDatabaseCount('orders', 0);
     }
 
     public function test_a_cancelled_order_cannot_be_corrected(): void

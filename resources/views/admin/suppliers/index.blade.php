@@ -21,7 +21,7 @@
                 <td>
                   <div class="d-flex justify-content-end gap-1">
                     <a class="icon-btn" href="{{ route('admin.suppliers.edit', $supplier) }}" title="Modifier" aria-label="Modifier"><i class="bi bi-pencil-square"></i></a>
-                    <form method="POST" action="{{ route('admin.suppliers.destroy', $supplier) }}" data-confirm="Supprimer le fournisseur « {{ $supplier->name }} » ? Les lots déjà reçus sont conservés." data-confirm-class="btn-danger" data-confirm-label="Supprimer">
+                    <form method="POST" action="{{ route('admin.suppliers.destroy', $supplier) }}" data-confirm="Supprimer le fournisseur « {{ $supplier->name }} » ? C'est impossible s'il a déjà des arrivages, des lots ou des paiements." data-confirm-class="btn-danger" data-confirm-label="Supprimer">
                       @csrf @method('DELETE')
                       <button type="submit" class="icon-btn text-danger" title="Supprimer" aria-label="Supprimer"><i class="bi bi-trash3"></i></button>
                     </form>

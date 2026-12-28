@@ -19,7 +19,7 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function (): void {
 
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
-    Route::put('/profil/mot-de-passe', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::put('/profil/mot-de-passe', [ProfileController::class, 'updatePassword'])->name('profile.password')->middleware('throttle:6,1');
 
     /*
     |--------------------------------------------------------------------------

@@ -17,11 +17,14 @@ class StoreOrderRequest extends FormRequest
         /** @var Order|null $order the order being corrected, if any */
         $order = $this->route('order');
         $currentCustomerId = $order?->customer_id;
+        $currentContactId = $order?->contact_id;
         $currentProductIds = $order?->items()->pluck('product_id')->all() ?? [];
 
         return [
             'customer_id' => ['required', 'integer', Rule::exists('customers', 'id')->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $currentCustomerId))],
-            'contact_id' => ['nullable', 'integer', Rule::exists('customer_contacts', 'id')->where('customer_id', $this->integer('customer_id'))],
+            'contact_id' => ['nullable', 'integer', Rule::exists('customer_contacts', 'id')
+                ->where('customer_id', $this->integer('customer_id'))
+                ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $currentContactId))],
             'ordered_at' => ['required', 'date', 'before_or_equal:today'],
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $currentProductIds))],

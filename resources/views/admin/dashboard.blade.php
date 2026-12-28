@@ -46,7 +46,7 @@
     <x-kpi icon="bi-truck" label="Arrivages en cours" :value="$stats['openArrivals']" meta="Pas encore entièrement vendus" :href="route('admin.arrivals.index')" />
     <x-kpi icon="bi-people" label="Clients" :value="$stats['customers']" :meta="$stats['customersByType']" :href="route('admin.customers.index')" />
     <x-kpi icon="bi-capsule" label="Produits actifs" :value="$stats['products']" meta="Au catalogue" :href="route('admin.products.index')" />
-    <x-kpi icon="bi-exclamation-triangle" label="Stock faible / rupture" :value="$stats['lowStock']" meta="Sous le seuil d'alerte" :href="route('admin.products.index', ['stock' => 'low'])" />
+    <x-kpi icon="bi-exclamation-triangle" label="Stock faible / rupture" :value="$stats['lowStock']" meta="Sous le seuil d'alerte" :href="route('admin.products.index', ['stock' => 'low', 'status' => 'active'])" />
     <x-kpi icon="bi-calendar-x" label="Lots à surveiller" :value="$stats['expiringBatches']" :meta="'Périmés ou < '.\App\Models\StockBatch::EXPIRY_WARNING_DAYS.' jours'" :href="route('admin.stock.batches', ['expiry' => 'watch'])" />
   </section>
 
@@ -92,7 +92,7 @@
   <section class="row g-3 mb-4">
     <div class="col-lg-6">
       <div class="card h-100">
-        <div class="card-pad pb-0"><div class="card-title-row"><h2>Stock faible</h2><a href="{{ route('admin.products.index', ['stock' => 'low']) }}" class="small fw-semibold">Tout voir</a></div></div>
+        <div class="card-pad pb-0"><div class="card-title-row"><h2>Stock faible</h2><a href="{{ route('admin.products.index', ['stock' => 'low', 'status' => 'active']) }}" class="small fw-semibold">Tout voir</a></div></div>
         @if ($lowStockProducts->isEmpty())
           <x-empty icon="bi-check2-circle" title="Aucun produit sous le seuil" />
         @else

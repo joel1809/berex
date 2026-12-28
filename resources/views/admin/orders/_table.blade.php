@@ -33,7 +33,7 @@
             <td class="text-end fw-semibold">@money($order->total_amount)</td>
             <td><x-status :class="$order->status->badgeClass()" :label="$order->status->label()" /></td>
             <td><x-status :class="$order->paymentBadgeClass()" :label="$order->paymentLabel()" /></td>
-            <td><div class="d-flex justify-content-end gap-1"><a class="icon-btn" href="{{ route('admin.orders.show', $order) }}" aria-label="Voir" title="Voir"><i class="bi bi-eye"></i></a><a class="icon-btn" href="{{ route('admin.orders.invoice', $order) }}" aria-label="Facture" title="Facture"><i class="bi bi-printer"></i></a>@if ($order->status !== \App\Enums\OrderStatus::Cancelled && $order->amountPaid() <= 0)<a class="icon-btn" href="{{ route('admin.orders.edit', $order) }}" aria-label="Modifier" title="Modifier"><i class="bi bi-pencil-square"></i></a>@endif</div></td>
+            <td><div class="d-flex justify-content-end gap-1"><a class="icon-btn" href="{{ route('admin.orders.show', $order) }}" aria-label="Voir" title="Voir"><i class="bi bi-eye"></i></a><a class="icon-btn" href="{{ route('admin.orders.invoice', $order) }}" aria-label="Facture" title="Facture"><i class="bi bi-printer"></i></a>@if ($order->isEditable())<a class="icon-btn" href="{{ route('admin.orders.edit', $order) }}" aria-label="Modifier" title="Modifier"><i class="bi bi-pencil-square"></i></a>@endif</div></td>
           </tr>
         @endforeach
       </tbody>

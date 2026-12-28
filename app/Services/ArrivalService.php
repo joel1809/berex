@@ -31,6 +31,9 @@ class ArrivalService
     public function create(array $data, ?User $user): Arrival
     {
         return DB::transaction(function () use ($data, $user): Arrival {
+            $items = $data['items'] ?? [];
+            $this->treasury->lock();
+            $this->stockService->lockProducts(array_column($items, 'product_id'));
             $year = (int) Carbon::parse($data['received_at'])->format('Y');
             $lastNumber = (int) Arrival::query()->where('year', $year)->lockForUpdate()->max('number');
 
@@ -45,7 +48,6 @@ class ArrivalService
                 'created_by' => $user?->id,
             ]);
 
-            $items = $data['items'] ?? [];
             $products = Product::query()->findMany(array_column($items, 'product_id'))->keyBy('id');
 
             foreach ($items as $item) {
@@ -96,6 +98,7 @@ class ArrivalService
     public function receiveLot(Product $product, array $data, ?User $user): StockBatch
     {
         return DB::transaction(function () use ($product, $data, $user): StockBatch {
+            $this->treasury->lock();
             $batch = $this->stockService->receive($product, $data, $user);
 
             if ($batch->arrival !== null) {
@@ -112,6 +115,8 @@ class ArrivalService
     public function updateLotCost(StockBatch $batch, float|string|null $unitCost, ?User $user): void
     {
         DB::transaction(function () use ($batch, $unitCost, $user): void {
+            $this->treasury->lock();
+            $this->stockService->lockProducts([$batch->product_id]);
             $batch->update(['unit_cost' => $unitCost]);
 
             if ($batch->arrival !== null) {
@@ -130,6 +135,7 @@ class ArrivalService
     public function update(Arrival $arrival, array $data, ?User $user): Arrival
     {
         return DB::transaction(function () use ($arrival, $data, $user): Arrival {
+            $this->treasury->lock();
             $year = (int) Carbon::parse($data['received_at'])->format('Y');
 
             if ($year !== $arrival->year) {

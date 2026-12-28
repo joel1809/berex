@@ -5,6 +5,7 @@
    3. Order form: requesters (contacts) of the selected customer
    4. Arrival builder: lots received with a new arrival
    5. Charges entered with a new arrival
+   6. A form is only sent once, even on a double click
    ========================================================================== */
 (function () {
   "use strict";
@@ -41,9 +42,11 @@
 
       document.getElementById("confirmAccept").addEventListener("click", function () {
         if (!pendingForm) return;
-        pendingForm.dataset.confirmed = "1";
+        var form = pendingForm;
+        pendingForm = null;
+        form.dataset.confirmed = "1";
         modal.hide();
-        pendingForm.submit();
+        form.submit();
       });
     }
 
@@ -187,7 +190,7 @@
       var template = builder.querySelector("template[data-line-template]");
       var currency = builder.dataset.currency || "";
       var decimals = Number(builder.dataset.decimals || 0);
-      var nextIndex = body.querySelectorAll("tr").length;
+      var nextIndex = Number(body.dataset.nextIndex || 0);
 
       function refreshLine(row) {
         var select = row.querySelector("[data-product]");
@@ -274,6 +277,23 @@
       });
 
       refreshCharges();
+    });
+
+    /* 6. Single submission: a second click must not record a sale or an expense twice ---- */
+    document.addEventListener("submit", function (e) {
+      var form = e.target;
+      if (e.defaultPrevented || (form.getAttribute("method") || "get").toLowerCase() !== "post") return;
+      if (form.dataset.sent === "1") { e.preventDefault(); return; }
+      form.dataset.sent = "1";
+    });
+
+    /* Coming back with the browser's Back button shows the page as it was left: allow sending again. */
+    window.addEventListener("pageshow", function (e) {
+      if (!e.persisted) return;
+      document.querySelectorAll("form[data-sent], form[data-confirmed]").forEach(function (form) {
+        delete form.dataset.sent;
+        delete form.dataset.confirmed;
+      });
     });
   });
 })();

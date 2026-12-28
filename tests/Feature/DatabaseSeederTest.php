@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class DatabaseSeederTest extends TestCase
@@ -24,5 +25,21 @@ class DatabaseSeederTest extends TestCase
         foreach (['customer_contacts', 'products', 'categories', 'suppliers', 'arrivals', 'stock_batches', 'orders', 'payments', 'cash_entries', 'cash_transfers', 'supplier_payments'] as $table) {
             $this->assertDatabaseEmpty($table);
         }
+    }
+
+    public function test_the_administrator_does_not_get_a_known_password(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertFalse(Hash::check('password', User::query()->sole()->password));
+    }
+
+    public function test_seeding_again_leaves_the_accounts_untouched(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertTrue(User::query()->sole()->is($admin));
     }
 }

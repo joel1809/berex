@@ -6,8 +6,8 @@
 
   <section class="row g-3 mb-4" aria-label="Chiffres clés">
     <x-kpi icon="bi-capsule" label="Produits" :value="$stats['total']" meta="Au catalogue" :href="route('admin.products.index')" />
-    <x-kpi icon="bi-exclamation-triangle" label="Stock faible" :value="$stats['low']" meta="Sous le seuil d'alerte" :href="route('admin.products.index', ['stock' => 'low'])" />
-    <x-kpi icon="bi-x-octagon" label="En rupture" :value="$stats['out']" meta="Stock à zéro" :href="route('admin.products.index', ['stock' => 'out'])" />
+    <x-kpi icon="bi-exclamation-triangle" label="Stock faible" :value="$stats['low']" meta="Sous le seuil d'alerte" :href="route('admin.products.index', ['stock' => 'low', 'status' => 'active'])" />
+    <x-kpi icon="bi-x-octagon" label="En rupture" :value="$stats['out']" meta="Stock à zéro" :href="route('admin.products.index', ['stock' => 'out', 'status' => 'active'])" />
     <x-kpi icon="bi-eye-slash" label="Désactivés" :value="$stats['inactive']" meta="Non visibles des clients" :href="route('admin.products.index', ['status' => 'inactive'])" />
   </section>
 
