@@ -30,6 +30,11 @@
             <x-select name="beneficiary_id" label="Bénéficiaire" :value="$entry->beneficiary_id" :options="$beneficiaries->pluck('name', 'id')" placeholder="Aucun" />
             <a href="{{ route('admin.beneficiaries.index') }}" class="small">Gérer les bénéficiaires</a>
           </div>
+          <div class="col-md-6">
+            <x-select name="arrival_id" label="Arrivage" :value="$entry->arrival_id" placeholder="Aucun arrivage"
+              hint="La dépense s'ajoute alors aux charges de cet arrivage et compte dans son bénéfice."
+              :options="$arrivals->mapWithKeys(fn ($arrival) => [$arrival->id => $arrival->label.' — arrivé le '.$arrival->received_at->format('d/m/Y')])" />
+          </div>
         @endif
         <div class="col-md-6"><x-select name="account" :label="$isIncome ? 'Reçu sur' : 'Payé depuis'" :value="$entry->account" :options="\App\Enums\TreasuryAccount::options()" required /></div>
         <div class="col-md-6"><x-input name="label" label="Libellé" :value="$entry->label" :placeholder="$isIncome ? 'Apport en capital...' : 'Loyer du mois de mars...'" required /></div>

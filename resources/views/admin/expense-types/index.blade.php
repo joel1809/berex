@@ -31,7 +31,7 @@
                   <tr>
                     <td><a href="{{ route('admin.accounting.entries.index', ['type' => 'depense', 'expense_type' => $expenseType->id]) }}" class="cell-main">{{ $expenseType->name }}</a></td>
                     <td>{{ $expenseType->category->label() }}@unless ($expenseType->category->affectsProfit())<div class="cell-sub">Hors résultat</div>@endunless</td>
-                    <td class="text-end">{{ $expenseType->cash_entries_count + $expenseType->arrival_expenses_count }}@if ($expenseType->arrival_expenses_count > 0)<div class="cell-sub">dont {{ $expenseType->arrival_expenses_count }} sur arrivage</div>@endif</td>
+                    <td class="text-end">{{ $expenseType->cash_entries_count + $expenseType->arrival_expenses_count }}@if ($expenseType->arrival_expenses_count + $expenseType->arrival_cash_entries_count > 0)<div class="cell-sub">dont {{ $expenseType->arrival_expenses_count + $expenseType->arrival_cash_entries_count }} sur arrivage</div>@endif</td>
                     <td class="text-end">@money(($expenseType->cash_entries_sum_amount ?? 0) + ($expenseType->arrival_expenses_sum_amount ?? 0))</td>
                     <td>@if ($expenseType->is_active)<x-status class="status-success" label="Actif" />@else<x-status class="status-muted" label="Désactivé" />@endif</td>
                     <td>

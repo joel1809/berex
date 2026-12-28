@@ -105,25 +105,29 @@
     <div class="col-xl-8">
       <section class="card">
         <div class="card-pad pb-0"><div class="card-title-row"><h2>Charges de l'arrivage</h2><span class="cell-sub">Transport, taxes, dédouanement...</span></div></div>
-        @if ($arrival->expenses->isNotEmpty())
+        @if ($summary['charges']->isNotEmpty())
           <div class="table-responsive">
             <table class="table data-table mb-0">
               <thead><tr><th>Date</th><th>Type de charges</th><th>Payé depuis</th><th class="text-end">Montant</th><th></th></tr></thead>
               <tbody>
-                @foreach ($arrival->expenses->sortBy('spent_at') as $expense)
+                @foreach ($summary['charges'] as $charge)
                   <tr>
-                    <td>{{ $expense->spent_at->format('d/m/Y') }}</td>
+                    <td>{{ $charge['date']->format('d/m/Y') }}</td>
                     <td>
-                      {{ $expense->expenseType?->name ?? $expense->label }}
-                      @if ($expense->expenseType && $expense->expenseType->name !== $expense->label)<div class="cell-sub">{{ $expense->label }}</div>@endif
+                      {{ $charge['type'] }}
+                      @if ($charge['detail'])<div class="cell-sub">{{ $charge['detail'] }}</div>@endif
                     </td>
-                    <td>{{ $expense->account->label() }}</td>
-                    <td class="text-end fw-semibold">@money($expense->amount)</td>
+                    <td>{{ $charge['account']->label() }}</td>
+                    <td class="text-end fw-semibold">@money($charge['amount'])</td>
                     <td class="text-end">
-                      <form method="POST" action="{{ route('admin.arrivals.expenses.destroy', [$arrival, $expense]) }}" data-confirm="Supprimer la charge « {{ $expense->label }} » ?" data-confirm-class="btn-danger" data-confirm-label="Supprimer">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="icon-btn text-danger" aria-label="Supprimer" title="Supprimer"><i class="bi bi-trash"></i></button>
-                      </form>
+                      @if ($charge['source'] instanceof \App\Models\ArrivalExpense)
+                        <form method="POST" action="{{ route('admin.arrivals.expenses.destroy', [$arrival, $charge['source']]) }}" data-confirm="Supprimer la charge « {{ $charge['source']->label }} » ?" data-confirm-class="btn-danger" data-confirm-label="Supprimer">
+                          @csrf @method('DELETE')
+                          <button type="submit" class="icon-btn text-danger" aria-label="Supprimer" title="Supprimer"><i class="bi bi-trash"></i></button>
+                        </form>
+                      @elseif (auth()->user()->isAdmin())
+                        <a href="{{ route('admin.accounting.entries.edit', $charge['source']) }}" class="icon-btn" aria-label="Modifier dans Mes dépenses" title="Modifier dans Mes dépenses"><i class="bi bi-pencil-square"></i></a>
+                      @endif
                     </td>
                   </tr>
                 @endforeach

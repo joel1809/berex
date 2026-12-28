@@ -30,6 +30,12 @@
             <option value="{{ $beneficiary->id }}" @selected((string) request('beneficiary') === (string) $beneficiary->id)>{{ $beneficiary->name }}</option>
           @endforeach
         </select>
+        <select name="arrival" class="form-select form-select-sm w-auto" aria-label="Arrivage">
+          <option value="">Tous les arrivages</option>
+          @foreach ($arrivals as $arrival)
+            <option value="{{ $arrival->id }}" @selected((string) request('arrival') === (string) $arrival->id)>{{ $arrival->label }}</option>
+          @endforeach
+        </select>
       @else
         <select name="category" class="form-select form-select-sm w-auto" aria-label="Catégorie">
           <option value="">Toutes les catégories</option>
@@ -50,7 +56,7 @@
             @foreach ($entries as $entry)
               <tr>
                 <td>{{ $entry->entry_date->format('d/m/Y') }}</td>
-                <td><span class="cell-main d-block">{{ $entry->label }}</span>@if ($entry->reference)<div class="cell-sub">Réf. {{ $entry->reference }}</div>@endif</td>
+                <td><span class="cell-main d-block">{{ $entry->label }}</span>@if ($entry->reference)<div class="cell-sub">Réf. {{ $entry->reference }}</div>@endif @if ($entry->arrival)<div class="cell-sub"><i class="bi bi-box-seam me-1"></i><a href="{{ route('admin.arrivals.show', $entry->arrival) }}">{{ $entry->arrival->label }}</a></div>@endif</td>
                 <td>{{ $entry->typeLabel() }}@if ($entry->beneficiary)<div class="cell-sub">{{ $entry->beneficiary->name }}</div>@endif</td>
                 <td>{{ $entry->account->label() }}</td>
                 <td>{{ $entry->recordedBy?->name ?? '—' }}</td>

@@ -12,8 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A manual treasury operation (expense or receipt) that is neither a sale nor a supplier purchase.
+ * An expense tied to an arrival counts in the cost of that arrival instead of the operating expenses.
  */
-#[Fillable(['category', 'expense_type_id', 'beneficiary_id', 'account', 'label', 'amount', 'entry_date', 'reference', 'recorded_by'])]
+#[Fillable(['category', 'expense_type_id', 'beneficiary_id', 'arrival_id', 'account', 'label', 'amount', 'entry_date', 'reference', 'recorded_by'])]
 class CashEntry extends Model
 {
     /** @use HasFactory<CashEntryFactory> */
@@ -46,6 +47,14 @@ class CashEntry extends Model
     public function beneficiary(): BelongsTo
     {
         return $this->belongsTo(Beneficiary::class);
+    }
+
+    /**
+     * @return BelongsTo<Arrival, $this>
+     */
+    public function arrival(): BelongsTo
+    {
+        return $this->belongsTo(Arrival::class);
     }
 
     /**

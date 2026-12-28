@@ -187,6 +187,28 @@ class AccountingTest extends TestCase
         $this->assertSame(0.0, $april['netResult']);
     }
 
+    public function test_an_expense_tied_to_an_arrival_counts_once_in_the_income_statement_among_the_arrival_expenses(): void
+    {
+        $this->travelTo('2027-05-20');
+        $arrival = Arrival::factory()->create();
+        $otherArrival = Arrival::factory()->create();
+        ArrivalExpense::factory()->for($arrival)->create(['amount' => 300, 'spent_at' => '2027-05-04']);
+        CashEntry::factory()->for($arrival)->create(['category' => CashEntryCategory::Transport, 'amount' => 700, 'entry_date' => '2027-05-05']);
+        CashEntry::factory()->for($arrival)->create(['category' => CashEntryCategory::Transport, 'amount' => 9000, 'entry_date' => '2027-04-05']);
+        CashEntry::factory()->for($otherArrival)->create(['category' => CashEntryCategory::Transport, 'amount' => 50, 'entry_date' => '2027-05-05']);
+        CashEntry::factory()->create(['category' => CashEntryCategory::Transport, 'amount' => 20, 'entry_date' => '2027-05-05']);
+        $incomeStatement = app(IncomeStatementService::class);
+
+        $business = $incomeStatement->forPeriod(CarbonImmutable::parse('2027-05-01'), CarbonImmutable::parse('2027-05-31'));
+        $ofArrival = $incomeStatement->forPeriod(CarbonImmutable::parse('2027-05-01'), CarbonImmutable::parse('2027-05-31'), $arrival);
+
+        $this->assertSame(1050.0, $business['arrivalExpenses']);
+        $this->assertSame(20.0, $business['totalOperatingExpenses']);
+        $this->assertSame(-1070.0, $business['netResult']);
+        $this->assertSame(1000.0, $ofArrival['arrivalExpenses']);
+        $this->assertSame(-1000.0, $ofArrival['netResult']);
+    }
+
     public function test_the_income_statement_of_an_unknown_arrival_returns_404(): void
     {
         $this->actingAs(User::factory()->admin()->create())
@@ -248,6 +270,53 @@ class AccountingTest extends TestCase
         $this->assertModelMissing($entry);
     }
 
+    public function test_an_expense_can_be_tied_to_an_arrival_then_released(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $transport = ExpenseType::factory()->create(['category' => CashEntryCategory::Transport]);
+        $arrival = Arrival::factory()->archived()->create(['year' => 2027, 'number' => 4]);
+        $this->openAccounts();
+        $expense = ['kind' => 'depense', 'expense_type_id' => $transport->id, 'account' => 'caisse', 'label' => 'Camion Douala', 'amount' => 25000, 'entry_date' => today()->toDateString()];
+
+        $this->actingAs($admin)->get(route('admin.accounting.entries.create'))->assertOk()->assertSee('Commande 4 – 2027');
+        $this->actingAs($admin)->post(route('admin.accounting.entries.store'), [...$expense, 'arrival_id' => $arrival->id])
+            ->assertRedirect(route('admin.accounting.entries.index', ['type' => 'depense']));
+
+        $entry = CashEntry::query()->whereNotNull('expense_type_id')->sole();
+        $this->assertTrue($entry->arrival->is($arrival));
+        $this->actingAs($admin)->get(route('admin.accounting.entries.edit', $entry))->assertOk()
+            ->assertSee('<option value="'.$arrival->id.'" selected>Commande 4 – 2027', false);
+        $this->actingAs($admin)->get(route('admin.accounting.treasury'))->assertOk()->assertSee('Transport & déplacements · Commande 4 – 2027');
+
+        $this->actingAs($admin)->put(route('admin.accounting.entries.update', $entry), [...$expense, 'arrival_id' => ''])->assertSessionHas('success');
+        $this->assertNull($entry->refresh()->arrival_id);
+    }
+
+    public function test_an_expense_cannot_be_tied_to_an_unknown_arrival(): void
+    {
+        $this->openAccounts();
+
+        $this->actingAs(User::factory()->admin()->create())->post(route('admin.accounting.entries.store'), [
+            'kind' => 'depense', 'expense_type_id' => ExpenseType::factory()->create()->id, 'arrival_id' => 999,
+            'account' => 'caisse', 'label' => 'Camion Douala', 'amount' => 25000, 'entry_date' => today()->toDateString(),
+        ])->assertSessionHasErrors('arrival_id');
+
+        $this->assertDatabaseMissing('cash_entries', ['label' => 'Camion Douala']);
+    }
+
+    public function test_an_owner_withdrawal_cannot_be_tied_to_an_arrival(): void
+    {
+        $withdrawal = ExpenseType::factory()->create(['category' => CashEntryCategory::OwnerWithdrawal]);
+        $this->openAccounts();
+
+        $this->actingAs(User::factory()->admin()->create())->post(route('admin.accounting.entries.store'), [
+            'kind' => 'depense', 'expense_type_id' => $withdrawal->id, 'arrival_id' => Arrival::factory()->create()->id,
+            'account' => 'caisse', 'label' => 'Dotation parent', 'amount' => 25000, 'entry_date' => today()->toDateString(),
+        ])->assertSessionHasErrors(['arrival_id' => 'Ce type de charges ne compte pas dans le résultat : la dépense ne peut pas être liée à un arrivage.']);
+
+        $this->assertDatabaseMissing('cash_entries', ['label' => 'Dotation parent']);
+    }
+
     /**
      * Browsers count the steps of a number input from its minimum: a minimum of 0.01 with a step of 1 refuses 5000.
      */
@@ -262,7 +331,7 @@ class AccountingTest extends TestCase
             ->assertDontSee('min="0.01"', false);
     }
 
-    public function test_a_receipt_takes_an_income_category_and_no_type_of_charges(): void
+    public function test_a_receipt_takes_an_income_category_and_neither_type_of_charges_nor_arrival(): void
     {
         $admin = User::factory()->admin()->create();
         $expenseType = ExpenseType::factory()->create();
@@ -271,12 +340,13 @@ class AccountingTest extends TestCase
         $this->actingAs($admin)->post(route('admin.accounting.entries.store'), [...$receipt, 'category' => 'loyer'])
             ->assertSessionHasErrors('category');
 
-        $this->actingAs($admin)->post(route('admin.accounting.entries.store'), [...$receipt, 'category' => 'apport', 'expense_type_id' => $expenseType->id])
+        $this->actingAs($admin)->post(route('admin.accounting.entries.store'), [...$receipt, 'category' => 'apport', 'expense_type_id' => $expenseType->id, 'arrival_id' => Arrival::factory()->create()->id])
             ->assertRedirect(route('admin.accounting.entries.index', ['type' => 'recette']));
 
         $entry = CashEntry::query()->sole();
         $this->assertSame(CashEntryCategory::OwnerContribution, $entry->category);
         $this->assertNull($entry->expense_type_id);
+        $this->assertNull($entry->arrival_id);
     }
 
     public function test_expenses_are_listed_apart_from_receipts_and_filtered_by_type_and_beneficiary(): void
@@ -296,6 +366,22 @@ class AccountingTest extends TestCase
             ->assertSee('Salaire Isaac')->assertDontSee('Loyer de juin');
         $this->actingAs($admin)->get(route('admin.accounting.entries.index', ['type' => 'depense', 'beneficiary' => $isaac->id]))
             ->assertSee('Salaire Isaac')->assertDontSee('Loyer de juin');
+    }
+
+    public function test_expenses_are_filtered_by_arrival(): void
+    {
+        $arrival = Arrival::factory()->create(['year' => 2027, 'number' => 4]);
+        CashEntry::factory()->for($arrival)->create(['label' => 'Camion Douala']);
+        CashEntry::factory()->for(Arrival::factory())->create(['label' => 'Transitaire Kribi']);
+        CashEntry::factory()->create(['label' => 'Loyer de juin']);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('admin.accounting.entries.index', ['type' => 'depense', 'arrival' => $arrival->id]))
+            ->assertOk()
+            ->assertSee('Camion Douala')
+            ->assertSee('<a href="'.route('admin.arrivals.show', $arrival).'">Commande 4 – 2027</a>', false)
+            ->assertDontSee('Transitaire Kribi')
+            ->assertDontSee('Loyer de juin');
     }
 
     public function test_a_transfer_must_go_to_another_account(): void

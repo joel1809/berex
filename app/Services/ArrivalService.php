@@ -7,12 +7,15 @@ use App\Enums\StockMovementType;
 use App\Enums\TreasuryAccount;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Arrival;
+use App\Models\ArrivalExpense;
+use App\Models\CashEntry;
 use App\Models\ExpenseType;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\StockMovement;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -170,7 +173,7 @@ class ArrivalService
             throw new BusinessRuleException('Cet arrivage contient déjà des produits réceptionnés : il ne peut pas être supprimé.');
         }
 
-        if ($arrival->expenses()->exists() || $arrival->supplierPayments()->exists()) {
+        if ($arrival->expenses()->exists() || $arrival->cashEntries()->exists() || $arrival->supplierPayments()->exists()) {
             throw new BusinessRuleException('Cet arrivage a des charges ou des paiements fournisseur enregistrés : il ne peut pas être supprimé.');
         }
 
@@ -182,11 +185,11 @@ class ArrivalService
      *
      * Sold quantities and revenue are net of returns (cancelled or corrected sales).
      *
-     * @return array{lines: Collection<int, array{batch: StockBatch, sold: int, lost: int, revenue: float, cost: float}>, received: int, remaining: int, sold: int, lost: int, revenue: float, purchaseCost: float, supplierPaid: float, supplierDue: float, soldCost: float, expenses: float, totalCost: float, grossMargin: float, profit: float}
+     * @return array{lines: Collection<int, array{batch: StockBatch, sold: int, lost: int, revenue: float, cost: float}>, charges: Collection<int, array{date: CarbonInterface, type: string, detail: ?string, account: TreasuryAccount, amount: float, source: ArrivalExpense|CashEntry}>, received: int, remaining: int, sold: int, lost: int, revenue: float, purchaseCost: float, supplierPaid: float, supplierDue: float, soldCost: float, expenses: float, totalCost: float, grossMargin: float, profit: float}
      */
     public function summary(Arrival $arrival): array
     {
-        $arrival->loadMissing(['batches.product', 'expenses', 'supplierPayments']);
+        $arrival->loadMissing(['batches.product', 'supplierPayments']);
 
         $sales = StockMovement::query()
             ->join('stock_batches', 'stock_batches.id', '=', 'stock_movements.stock_batch_id')
@@ -221,13 +224,15 @@ class ArrivalService
         });
 
         $purchaseCost = (float) $arrival->batches->sum(fn ($batch): float => $batch->quantity_received * (float) $batch->unit_cost);
-        $expenses = (float) $arrival->expenses->sum('amount');
+        $charges = $this->charges($arrival);
+        $expenses = (float) $charges->sum('amount');
         $supplierPaid = (float) $arrival->supplierPayments->sum('amount');
         $revenue = (float) $lines->sum('revenue');
         $soldCost = (float) $lines->sum('cost');
 
         return [
             'lines' => $lines,
+            'charges' => $charges,
             'received' => (int) $arrival->batches->sum('quantity_received'),
             'remaining' => (int) $arrival->batches->sum('quantity'),
             'sold' => (int) $lines->sum('sold'),
@@ -242,6 +247,30 @@ class ArrivalService
             'grossMargin' => $revenue - $soldCost,
             'profit' => $revenue - $purchaseCost - $expenses,
         ];
+    }
+
+    /**
+     * Every charge of the arrival, oldest first: those entered on its record and the treasury expenses tied to it.
+     *
+     * @return Collection<int, array{date: CarbonInterface, type: string, detail: ?string, account: TreasuryAccount, amount: float, source: ArrivalExpense|CashEntry}>
+     */
+    private function charges(Arrival $arrival): Collection
+    {
+        $arrival->loadMissing(['expenses.expenseType', 'cashEntries.expenseType']);
+        $charge = fn (ArrivalExpense|CashEntry $source, CarbonInterface $date, string $type): array => [
+            'date' => $date,
+            'type' => $type,
+            'detail' => $source->label !== $type ? $source->label : null,
+            'account' => $source->account,
+            'amount' => (float) $source->amount,
+            'source' => $source,
+        ];
+
+        return collect()
+            ->concat($arrival->expenses->map(fn (ArrivalExpense $expense): array => $charge($expense, $expense->spent_at, $expense->expenseType?->name ?? $expense->label)))
+            ->concat($arrival->cashEntries->map(fn (CashEntry $entry): array => $charge($entry, $entry->entry_date, $entry->typeLabel())))
+            ->sortBy('date')
+            ->values();
     }
 
     /**

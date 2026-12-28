@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CashEntryCategory;
+use App\Models\Arrival;
 use App\Models\ArrivalExpense;
 use App\Models\CashEntry;
 use App\Models\ExpenseType;
@@ -82,6 +83,20 @@ class ExpenseTypeTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertSame(CashEntryCategory::Transport, $usedType->refresh()->category);
+    }
+
+    public function test_a_type_used_by_an_expense_tied_to_an_arrival_cannot_leave_the_profit(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $usedType = ExpenseType::factory()->create(['category' => CashEntryCategory::Transport]);
+        $entry = CashEntry::factory()->for($usedType)->for(Arrival::factory())->create(['category' => CashEntryCategory::Transport]);
+
+        $this->actingAs($admin)->get(route('admin.expense-types.index'))->assertOk()->assertSee('dont 1 sur arrivage');
+        $this->actingAs($admin)->put(route('admin.expense-types.update', $usedType), ['name' => $usedType->name, 'category' => 'retrait_exploitant'])
+            ->assertSessionHas('error');
+
+        $this->assertSame(CashEntryCategory::Transport, $usedType->refresh()->category);
+        $this->assertSame(CashEntryCategory::Transport, $entry->refresh()->category);
     }
 
     public function test_a_refused_change_is_shown_again_on_its_type_and_not_in_the_creation_form(): void

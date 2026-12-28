@@ -81,7 +81,7 @@ class ArrivalController extends Controller
 
     public function show(Arrival $arrival): View
     {
-        $arrival->load(['supplier', 'createdBy', 'batches.product', 'expenses.expenseType', 'supplierPayments.recordedBy']);
+        $arrival->load(['supplier', 'createdBy', 'batches.product', 'supplierPayments.recordedBy']);
 
         return view('admin.arrivals.show', [
             'arrival' => $arrival,

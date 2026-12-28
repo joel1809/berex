@@ -308,6 +308,29 @@ class ArrivalTest extends TestCase
         $this->actingAs($manager)->get(route('admin.arrivals.show', $arrival))->assertOk()->assertSee($arrival->label);
     }
 
+    public function test_the_treasury_expenses_tied_to_an_arrival_add_to_its_charges(): void
+    {
+        $arrival = Arrival::factory()->create();
+        $transport = ExpenseType::factory()->create(['name' => 'Transport de marchandises', 'category' => CashEntryCategory::Transport]);
+        ArrivalExpense::factory()->for($arrival)->create(['label' => 'Manutention au port', 'amount' => 500, 'spent_at' => today()]);
+        $entry = CashEntry::factory()->for($arrival)->for($transport)->create(['label' => 'Camion Douala', 'amount' => 1500, 'entry_date' => today()->subDay()]);
+        CashEntry::factory()->for(Arrival::factory())->create(['amount' => 7000]);
+
+        $summary = app(ArrivalService::class)->summary($arrival);
+
+        $this->assertSame(2000.0, $summary['expenses']);
+        $this->assertSame(2000.0, $summary['totalCost']);
+        $this->assertSame(-2000.0, $summary['profit']);
+
+        $editUrl = route('admin.accounting.entries.edit', $entry);
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.arrivals.show', $arrival))->assertOk()
+            ->assertSeeInOrder(['Charges de l\'arrivage', 'Transport de marchandises', 'Camion Douala', 'Manutention au port', 'Total des charges'])
+            ->assertSee($editUrl);
+        $this->actingAs(User::factory()->manager()->create())->get(route('admin.arrivals.show', $arrival))->assertOk()
+            ->assertSee('Camion Douala')
+            ->assertDontSee($editUrl);
+    }
+
     public function test_only_an_arrival_without_lots_can_be_deleted(): void
     {
         $admin = User::factory()->admin()->create();
@@ -327,11 +350,14 @@ class ArrivalTest extends TestCase
         $admin = User::factory()->admin()->create();
         $expense = ArrivalExpense::factory()->create();
         $payment = SupplierPayment::factory()->create(['arrival_id' => Arrival::factory()->create()->id]);
+        $entry = CashEntry::factory()->for(Arrival::factory())->create();
 
         $this->actingAs($admin)->delete(route('admin.arrivals.destroy', $expense->arrival))->assertSessionHas('error');
         $this->actingAs($admin)->delete(route('admin.arrivals.destroy', $payment->arrival_id))->assertSessionHas('error');
+        $this->actingAs($admin)->delete(route('admin.arrivals.destroy', $entry->arrival))->assertSessionHas('error');
 
         $this->assertModelExists($expense);
+        $this->assertModelExists($entry->arrival);
         $this->assertSame($payment->arrival_id, $payment->refresh()->arrival_id);
     }
 

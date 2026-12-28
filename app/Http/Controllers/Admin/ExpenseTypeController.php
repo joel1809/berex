@@ -20,7 +20,7 @@ class ExpenseTypeController extends Controller
     {
         return view('admin.expense-types.index', [
             'expenseTypes' => ExpenseType::query()
-                ->withCount(['cashEntries', 'arrivalExpenses'])
+                ->withCount(['cashEntries', 'arrivalExpenses', 'cashEntries as arrival_cash_entries_count' => fn ($query) => $query->whereNotNull('arrival_id')])
                 ->withSum('cashEntries', 'amount')
                 ->withSum('arrivalExpenses', 'amount')
                 ->orderByDesc('is_active')
@@ -47,7 +47,9 @@ class ExpenseTypeController extends Controller
             $expenseType->update($request->validated());
 
             if ($expenseType->wasChanged('category')) {
-                if (! $expenseType->category->affectsProfit() && $expenseType->arrivalExpenses()->exists()) {
+                $isUsedByArrivals = $expenseType->arrivalExpenses()->exists() || $expenseType->cashEntries()->whereNotNull('arrival_id')->exists();
+
+                if ($isUsedByArrivals && ! $expenseType->category->affectsProfit()) {
                     throw new BusinessRuleException('Ce type de charges est utilisé par des arrivages : sa nature comptable doit rester une charge du résultat.');
                 }
 

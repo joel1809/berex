@@ -14,14 +14,15 @@ use Illuminate\Support\Collection;
 
 /**
  * Simplified profit and loss statement: sales − cost of goods sold − stock losses − arrival expenses
- * − operating expenses + other income. Owner contributions, withdrawals and opening balances are left out.
+ * − operating expenses + other income. An expense tied to an arrival is one of the arrival expenses.
+ * Owner contributions, withdrawals and opening balances are left out.
  */
 class IncomeStatementService
 {
     public function __construct(private SalesReportService $salesReport) {}
 
     /**
-     * Statement of the whole business, or of a single arrival. Operating expenses and other income belong
+     * Statement of the whole business, or of a single arrival. Operating expenses and other income are tied
      * to no arrival, so the statement of an arrival leaves them out: its result is what it contributes to them.
      *
      * @return array{revenue: float, costOfGoodsSold: float, grossMargin: float, stockLosses: float, arrivalExpenses: float, operatingExpenses: Collection<int, array{category: CashEntryCategory, amount: float}>, totalOperatingExpenses: float, otherIncome: float, netResult: float}
@@ -31,10 +32,7 @@ class IncomeStatementService
         $revenue = $this->salesReport->revenue($from, $to, $arrival);
         $costOfGoodsSold = $this->salesReport->costOfGoodsSold($from, $to, $arrival);
         $stockLosses = $this->stockLosses($from, $to, $arrival);
-        $arrivalExpenses = (float) ArrivalExpense::query()
-            ->whereBetween('spent_at', [$from->toDateString(), $to->toDateString()])
-            ->when($arrival, fn (Builder $query, Arrival $arrival) => $query->whereBelongsTo($arrival))
-            ->sum('amount');
+        $arrivalExpenses = $this->arrivalExpenses($from, $to, $arrival);
 
         $entries = $arrival === null ? $this->cashEntryTotals($from, $to) : collect();
 
@@ -76,11 +74,26 @@ class IncomeStatementService
     }
 
     /**
+     * Charges of the arrivals, whether entered on their record or among the treasury expenses.
+     */
+    private function arrivalExpenses(CarbonInterface $from, CarbonInterface $to, ?Arrival $arrival): float
+    {
+        $period = [$from->toDateString(), $to->toDateString()];
+        $ofArrival = fn (Builder $query, Arrival $arrival) => $query->whereBelongsTo($arrival);
+
+        return (float) ArrivalExpense::query()->whereBetween('spent_at', $period)->when($arrival, $ofArrival)->sum('amount')
+            + (float) CashEntry::query()->whereNotNull('arrival_id')->whereBetween('entry_date', $period)->when($arrival, $ofArrival)->sum('amount');
+    }
+
+    /**
+     * Operations tied to no arrival.
+     *
      * @return Collection<string, string|float> amount by category
      */
     private function cashEntryTotals(CarbonInterface $from, CarbonInterface $to): Collection
     {
         return CashEntry::query()
+            ->whereNull('arrival_id')
             ->whereBetween('entry_date', [$from->toDateString(), $to->toDateString()])
             ->selectRaw('category, sum(amount) as total')
             ->groupBy('category')

@@ -20,7 +20,7 @@
     </x-period-filter>
     @if ($arrival)
       <p class="card-pad py-2 mb-0 small text-secondary">
-        Ventes, pertes et frais de cet arrivage sur la période choisie. Les charges d'exploitation (loyer, salaires...) et les autres recettes ne dépendent d'aucun arrivage : elles ne sont pas comptées ici.
+        Ventes, pertes et frais de cet arrivage sur la période choisie. Les dépenses qui ne sont liées à aucun arrivage (loyer, salaires...) et les autres recettes ne sont pas comptées ici.
         <a href="{{ route('admin.arrivals.show', $arrival) }}">Voir la fiche de l'arrivage</a>
       </p>
     @endif

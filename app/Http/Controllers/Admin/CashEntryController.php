@@ -7,6 +7,7 @@ use App\Enums\TreasuryAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AccountingPeriodRequest;
 use App\Http\Requests\CashEntryRequest;
+use App\Models\Arrival;
 use App\Models\Beneficiary;
 use App\Models\CashEntry;
 use App\Models\ExpenseType;
@@ -28,6 +29,7 @@ class CashEntryController extends Controller
             'category' => ['nullable', Rule::enum(CashEntryCategory::class)],
             'expense_type' => ['nullable', 'integer'],
             'beneficiary' => ['nullable', 'integer'],
+            'arrival' => ['nullable', 'integer'],
         ]);
         $period = [$request->from()->toDateString(), $request->to()->toDateString()];
         $kind = $request->query('type');
@@ -38,12 +40,13 @@ class CashEntryController extends Controller
         };
 
         $entries = CashEntry::query()
-            ->with(['recordedBy', 'expenseType', 'beneficiary'])
+            ->with(['recordedBy', 'expenseType', 'beneficiary', 'arrival'])
             ->whereBetween('entry_date', $period)
             ->when($kind, fn ($query) => $query->whereIn('category', array_map(fn (CashEntryCategory $category): string => $category->value, $kindCategories)))
             ->when($request->query('category'), fn ($query, $category) => $query->where('category', $category))
             ->when($request->query('expense_type'), fn ($query, $expenseTypeId) => $query->where('expense_type_id', $expenseTypeId))
             ->when($request->query('beneficiary'), fn ($query, $beneficiaryId) => $query->where('beneficiary_id', $beneficiaryId))
+            ->when($request->query('arrival'), fn ($query, $arrivalId) => $query->where('arrival_id', $arrivalId))
             ->when($request->query('q'), fn ($query, $term) => $query->where(fn ($search) => $search->where('label', 'like', "%{$term}%")->orWhere('reference', 'like', "%{$term}%")))
             ->latest('entry_date')
             ->latest('id')
@@ -63,6 +66,7 @@ class CashEntryController extends Controller
             'categories' => $kindCategories,
             'expenseTypes' => ExpenseType::query()->orderBy('name')->get(['id', 'name']),
             'beneficiaries' => Beneficiary::query()->orderBy('name')->get(['id', 'name']),
+            'arrivals' => Arrival::query()->orderByDesc('year')->orderByDesc('number')->get(['id', 'year', 'number']),
             'expenseTotal' => (float) collect(CashEntryCategory::expenses())->sum(fn (CashEntryCategory $category): float => (float) ($totals[$category->value] ?? 0)),
             'incomeTotal' => (float) collect(CashEntryCategory::incomes())->sum(fn (CashEntryCategory $category): float => (float) ($totals[$category->value] ?? 0)),
             'from' => $request->from(),
@@ -118,6 +122,7 @@ class CashEntryController extends Controller
 
     /**
      * Active types of charges and beneficiaries, plus those already set on the entry even if disabled since.
+     * Archived arrivals stay available, as some of their bills come after everything was sold.
      *
      * @return array<string, mixed>
      */
@@ -134,6 +139,7 @@ class CashEntryController extends Controller
                 ->where(fn ($query) => $query->where('is_active', true)->orWhereKey($entry->beneficiary_id))
                 ->orderBy('name')
                 ->get(),
+            'arrivals' => Arrival::query()->orderByDesc('year')->orderByDesc('number')->get(['id', 'year', 'number', 'received_at']),
         ];
     }
 

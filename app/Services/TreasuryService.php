@@ -221,12 +221,13 @@ class TreasuryService
                 route('admin.orders.show', $payment->order),
             ));
 
-        $entries = CashEntry::query()
+        $entries = CashEntry::query()->with('arrival')
             ->whereBetween('entry_date', $period)
             ->when($account, fn (Builder $query) => $query->where('account', $account))
             ->get()
             ->map(fn (CashEntry $entry): array => $line(
-                $entry->entry_date, $entry->account, $entry->label, $entry->category->label(),
+                $entry->entry_date, $entry->account, $entry->label,
+                $entry->category->label().($entry->arrival ? ' · '.$entry->arrival->label : ''),
                 $entry->isIncome() ? (float) $entry->amount : -(float) $entry->amount,
                 route('admin.accounting.entries.edit', $entry),
             ));

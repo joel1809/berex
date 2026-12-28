@@ -70,6 +70,16 @@ class Arrival extends Model
     }
 
     /**
+     * Expenses of the treasury tied to this arrival; they add to its cost like its own expenses.
+     *
+     * @return HasMany<CashEntry, $this>
+     */
+    public function cashEntries(): HasMany
+    {
+        return $this->hasMany(CashEntry::class);
+    }
+
+    /**
      * @return HasMany<SupplierPayment, $this>
      */
     public function supplierPayments(): HasMany
