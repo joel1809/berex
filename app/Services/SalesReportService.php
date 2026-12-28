@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Enums\StockMovementType;
+use App\Models\Arrival;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\StockMovement;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 
 /**
@@ -18,8 +21,22 @@ use Illuminate\Support\Collection;
  */
 class SalesReportService
 {
-    public function revenue(CarbonInterface $from, CarbonInterface $to): float
+    /**
+     * Turnover of the period, or only what the goods of one arrival brought in. An order can be served
+     * from several arrivals: each one then counts the quantities taken out of its own lots, at the price of their line.
+     */
+    public function revenue(CarbonInterface $from, CarbonInterface $to, ?Arrival $arrival = null): float
     {
+        if ($arrival !== null) {
+            return (float) $this->soldGoods($from, $to, $arrival)
+                ->join('order_items', function (JoinClause $join): void {
+                    $join->on('order_items.order_id', '=', 'stock_movements.order_id')
+                        ->on('order_items.product_id', '=', 'stock_movements.product_id');
+                })
+                ->selectRaw('coalesce(-sum(stock_movements.quantity * order_items.unit_price), 0) as revenue')
+                ->value('revenue');
+        }
+
         return (float) Order::query()
             ->billed()
             ->whereBetween('ordered_at', [$from->toDateString(), $to->toDateString()])
@@ -29,14 +46,9 @@ class SalesReportService
     /**
      * Purchase cost of the goods sold over the period, taken from the lots they came out of.
      */
-    public function costOfGoodsSold(CarbonInterface $from, CarbonInterface $to): float
+    public function costOfGoodsSold(CarbonInterface $from, CarbonInterface $to, ?Arrival $arrival = null): float
     {
-        return (float) StockMovement::query()
-            ->join('orders', 'orders.id', '=', 'stock_movements.order_id')
-            ->join('stock_batches', 'stock_batches.id', '=', 'stock_movements.stock_batch_id')
-            ->whereIn('stock_movements.type', [StockMovementType::OrderExit, StockMovementType::OrderReturn])
-            ->whereIn('orders.status', [OrderStatus::Validated, OrderStatus::Delivered])
-            ->whereBetween('orders.ordered_at', [$from->toDateString(), $to->toDateString()])
+        return (float) $this->soldGoods($from, $to, $arrival)
             ->selectRaw('coalesce(-sum(stock_movements.quantity * coalesce(stock_batches.unit_cost, 0)), 0) as cost')
             ->value('cost');
     }
@@ -91,5 +103,21 @@ class SalesReportService
                 'oldest' => $row->oldest,
             ])
             ->values();
+    }
+
+    /**
+     * Stock movements of the sales of the period, joined to their order and their lot; returns offset the exits.
+     *
+     * @return Builder<StockMovement>
+     */
+    private function soldGoods(CarbonInterface $from, CarbonInterface $to, ?Arrival $arrival): Builder
+    {
+        return StockMovement::query()
+            ->join('orders', 'orders.id', '=', 'stock_movements.order_id')
+            ->join('stock_batches', 'stock_batches.id', '=', 'stock_movements.stock_batch_id')
+            ->whereIn('stock_movements.type', [StockMovementType::OrderExit, StockMovementType::OrderReturn])
+            ->whereIn('orders.status', [OrderStatus::Validated, OrderStatus::Delivered])
+            ->whereBetween('orders.ordered_at', [$from->toDateString(), $to->toDateString()])
+            ->when($arrival, fn (Builder $query, Arrival $arrival) => $query->where('stock_batches.arrival_id', $arrival->id));
     }
 }

@@ -130,6 +130,70 @@ class AccountingTest extends TestCase
             ->assertDontSee('Retrait de l');
     }
 
+    public function test_the_income_statement_of_an_arrival_counts_only_its_own_goods_and_charges(): void
+    {
+        $this->travelTo('2027-05-20');
+        $admin = User::factory()->admin()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        $arrival = Arrival::factory()->create(['number' => 1]);
+        $otherArrival = Arrival::factory()->create(['number' => 2]);
+        StockBatch::factory()->for($product)->for($arrival)->create(['quantity' => 6, 'quantity_received' => 6, 'unit_cost' => 600, 'expires_at' => today()->addYear()]);
+        StockBatch::factory()->for($product)->for($otherArrival)->create(['quantity' => 4, 'quantity_received' => 4, 'unit_cost' => 700, 'expires_at' => today()->addYears(2)]);
+        $damaged = StockBatch::factory()->for($arrival)->create(['quantity' => 2, 'quantity_received' => 2, 'unit_cost' => 500]);
+        $otherDamaged = StockBatch::factory()->for($otherArrival)->create(['quantity' => 1, 'quantity_received' => 1, 'unit_cost' => 900]);
+        $this->billedOrder($admin, product: $product, quantity: 10);
+        app(StockService::class)->writeOff($damaged, 'Cartons abîmés', $admin);
+        app(StockService::class)->writeOff($otherDamaged, 'Cartons abîmés', $admin);
+        ArrivalExpense::factory()->for($arrival)->create(['amount' => 300, 'spent_at' => '2027-05-04']);
+        ArrivalExpense::factory()->for($arrival)->create(['amount' => 5000, 'spent_at' => '2027-04-04']);
+        ArrivalExpense::factory()->for($otherArrival)->create(['amount' => 800, 'spent_at' => '2027-05-04']);
+        CashEntry::factory()->create(['category' => CashEntryCategory::Salaries, 'amount' => 1500, 'entry_date' => '2027-05-10']);
+        CashEntry::factory()->income()->create(['amount' => 200, 'entry_date' => '2027-05-12']);
+
+        $response = $this->actingAs($admin)->get(route('admin.accounting.income-statement', ['du' => '2027-05-01', 'au' => '2027-05-31', 'arrivage' => $arrival->id]));
+
+        $response->assertOk()
+            ->assertSee('Commande 1 – 2027 · du 01/05/2027 au 31/05/2027')
+            ->assertSee("Résultat de l'arrivage")
+            ->assertDontSee('− Salaires')
+            ->assertDontSee('+ Autres recettes');
+        $statement = $response->viewData('statement');
+        $this->assertSame(6000.0, $statement['revenue']);
+        $this->assertSame(3600.0, $statement['costOfGoodsSold']);
+        $this->assertSame(1000.0, $statement['stockLosses']);
+        $this->assertSame(300.0, $statement['arrivalExpenses']);
+        $this->assertSame(0.0, $statement['totalOperatingExpenses']);
+        $this->assertSame(0.0, $statement['otherIncome']);
+        $this->assertSame(1100.0, $statement['netResult']);
+    }
+
+    public function test_the_income_statement_of_an_arrival_follows_corrected_orders_and_the_period(): void
+    {
+        $this->travelTo('2027-05-20');
+        $admin = User::factory()->admin()->create();
+        $product = Product::factory()->create(['unit_price' => 1000]);
+        $arrival = Arrival::factory()->create();
+        StockBatch::factory()->for($product)->for($arrival)->create(['quantity' => 20, 'quantity_received' => 20, 'unit_cost' => 600]);
+        $order = $this->billedOrder($admin, product: $product, quantity: 10);
+        app(OrderService::class)->update($order, $order->customer, null, [['product_id' => $product->id, 'quantity' => 4]], [], $admin);
+        $incomeStatement = app(IncomeStatementService::class);
+
+        $may = $incomeStatement->forPeriod(CarbonImmutable::parse('2027-05-01'), CarbonImmutable::parse('2027-05-31'), $arrival);
+        $april = $incomeStatement->forPeriod(CarbonImmutable::parse('2027-04-01'), CarbonImmutable::parse('2027-04-30'), $arrival);
+
+        $this->assertSame(4000.0, $may['revenue']);
+        $this->assertSame(2400.0, $may['costOfGoodsSold']);
+        $this->assertSame(0.0, $april['revenue']);
+        $this->assertSame(0.0, $april['netResult']);
+    }
+
+    public function test_the_income_statement_of_an_unknown_arrival_returns_404(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('admin.accounting.income-statement', ['arrivage' => 999]))
+            ->assertNotFound();
+    }
+
     public function test_a_supplier_who_was_paid_cannot_be_deleted(): void
     {
         $payment = SupplierPayment::factory()->create();
