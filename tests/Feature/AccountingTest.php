@@ -226,6 +226,20 @@ class AccountingTest extends TestCase
         $this->assertModelMissing($entry);
     }
 
+    /**
+     * Browsers count the steps of a number input from its minimum: a minimum of 0.01 with a step of 1 refuses 5000.
+     */
+    public function test_the_expense_amount_field_accepts_whole_amounts(): void
+    {
+        config(['berex.currency_decimals' => 0]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('admin.accounting.entries.create', ['type' => 'depense']))
+            ->assertOk()
+            ->assertSee('step="1" min="1"', false)
+            ->assertDontSee('min="0.01"', false);
+    }
+
     public function test_a_receipt_takes_an_income_category_and_no_type_of_charges(): void
     {
         $admin = User::factory()->admin()->create();
